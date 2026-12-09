@@ -320,6 +320,11 @@ export class Api implements IApi.Api {
         ...params
       }
 
+      const isQrAuthMethod = ['auth.getAnonymToken', 'auth.getAuthCode', 'auth.checkAuthCode', 'auth.validateAuthCode'].includes(method)
+      if (isQrAuthMethod) {
+        console.info(`[Api] ${method} request started`)
+      }
+
       const response = await fetch(`https://api.vk.com/method/${method}`, {
         method: 'POST',
         body: toUrlParams(fullParams),
@@ -331,6 +336,10 @@ export class Api implements IApi.Api {
         signal: abortController.signal
       })
 
+      if (isQrAuthMethod) {
+        console.info(`[Api] ${method} HTTP status: ${response.status}`)
+      }
+
       if (!response.ok) {
         const errorReason = `api responded with status ${response.status}`
         return Promise.reject(new IApi.FetchError('ServerError', errorReason))
@@ -339,6 +348,9 @@ export class Api implements IApi.Api {
       const result = await response.json() as IApi.Result<Methods[Method]['response']>
 
       if ('error' in result) {
+        if (isQrAuthMethod) {
+          console.warn(`[Api] ${method} VK error code: ${result.error.error_code}`)
+        }
         return Promise.reject(new IApi.MethodError(method, result.error))
       }
 
@@ -353,7 +365,20 @@ export class Api implements IApi.Api {
 
       return result.response
     } catch (error) {
-      console.warn('[Api]', error)
+      const isQrAuthMethod = [
+        'auth.getAnonymToken',
+        'auth.getAuthCode',
+        'auth.checkAuthCode',
+        'auth.validateAuthCode'
+      ].includes(method)
+      if (isQrAuthMethod) {
+        console.warn(
+          `[Api] ${method} failed:`,
+          error instanceof Error ? error.message : String(error)
+        )
+      } else {
+        console.warn('[Api]', error)
+      }
 
       if (fetchOptions.signal?.aborted) {
         throw new IApi.AbortError(fetchOptions.signal.reason)

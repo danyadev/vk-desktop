@@ -24,7 +24,10 @@ export class QrCodeAuth {
     const { signal } = this.abortController
 
     try {
+      console.info('[QRCodeAuth] start: requesting anonymous token')
       const anonymToken = await this.auth.getMessengerAnonymToken(signal)
+      console.info('[QRCodeAuth] anonymous token acquired')
+      console.info('[QRCodeAuth] requesting QR auth code')
       const { authUrl, authHash } = await this.auth.getAuthCode(
         anonymToken,
         Auth.MESSENGER_APP_ID,
@@ -32,6 +35,7 @@ export class QrCodeAuth {
         signal
       )
       signal.throwIfAborted()
+      console.info('[QRCodeAuth] QR auth code acquired')
 
       this.anonymToken = anonymToken
       this.authHash = authHash
@@ -46,7 +50,7 @@ export class QrCodeAuth {
         return
       }
 
-      console.warn('[QRCodeAuth] start failed', err)
+      console.warn('[QRCodeAuth] start failed:', err instanceof Error ? err.message : String(err))
       onEvent({
         kind: 'Error',
         message: this.getMessageByError(err)
@@ -87,6 +91,8 @@ export class QrCodeAuth {
         signal
       )
       signal.throwIfAborted()
+      // Diagnostic only: never log QR URLs, tokens, auth hashes or user data.
+      console.info('[QRCodeAuth] checkAuthCode status:', response.status)
 
       switch (response.status) {
         case 0: // Created
@@ -96,7 +102,7 @@ export class QrCodeAuth {
         case 2: // Approved
           if ('access_token' in response) {
             if (response.is_partial) {
-              console.warn('[QRCodeAuth] partial token', response)
+              console.warn('[QRCodeAuth] approved response contains a partial token')
               onEvent({
                 kind: 'Error',
                 message: this.lang.use('auth_get_app_token_error', {
@@ -110,7 +116,7 @@ export class QrCodeAuth {
               })
             }
           } else {
-            console.warn('[QRCodeAuth] corrupted approve', response)
+            console.warn('[QRCodeAuth] approved response is missing access_token')
             onEvent({
               kind: 'Error',
               message: this.lang.use('auth_get_app_token_error', {
@@ -150,7 +156,7 @@ export class QrCodeAuth {
         return
       }
 
-      console.warn('[QRCodeAuth] loop error', err)
+      console.warn('[QRCodeAuth] checkAuthCode request failed', err instanceof Error ? err.message : String(err))
       onEvent({
         kind: 'Error',
         message: this.getMessageByError(err)
