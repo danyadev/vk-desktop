@@ -10,6 +10,8 @@ type Props = {
   gif: Attach.Gif
   width: number
   height: number
+  poster?: string
+  previewSrc?: string
   isOnlyMedia: boolean
 }
 
@@ -55,8 +57,8 @@ export const AttachGif = defineComponent<Props>((props) => {
   return () => {
     const { gif } = props
     const imageSrc = isPlaying.value && !gif.videoUrl
-      ? gif.url ?? gif.thumbnail?.url
-      : gif.thumbnail?.url
+      ? gif.url ?? props.poster
+      : props.poster
 
     return (
       <div
@@ -65,26 +67,26 @@ export const AttachGif = defineComponent<Props>((props) => {
         style={{ aspectRatio: props.width / props.height }}
         onClick={() => (isPlaying.value = !isPlaying.value)}
       >
-        {imageSrc && (
-          <Image
-            key={imageSrc}
-            class="AttachMedia__image"
-            src={imageSrc}
-            width={props.width}
-            height={props.height}
-          />
-        )}
-        {isPlaying.value && gif.videoUrl && (
+        {isPlaying.value && gif.videoUrl ? (
           <video
             class="AttachMedia__gifVideo"
             src={gif.videoUrl}
-            poster={gif.thumbnail?.url}
+            poster={props.poster}
             muted
             autoplay
             loop
             playsinline
             preload="none"
             onError={() => (isPlaying.value = false)}
+          />
+        ) : imageSrc && (
+          <Image
+            key={imageSrc}
+            class="AttachMedia__image"
+            src={imageSrc}
+            previewSrc={props.previewSrc}
+            width={props.width}
+            height={props.height}
           />
         )}
 
@@ -109,7 +111,7 @@ export const AttachGif = defineComponent<Props>((props) => {
     )
   }
 }, {
-  props: ['gif', 'width', 'height', 'isOnlyMedia']
+  props: ['gif', 'width', 'height', 'poster', 'previewSrc', 'isOnlyMedia']
 })
 
 function formatFileSize(size: number, locale: string) {

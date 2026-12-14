@@ -26,8 +26,8 @@ export type DocsDocPreview = {
 }
 
 type DocsDocPreviewPhotoSize = {
+  type: PhotosPhotoSizesType
   src: string
   width: number
   height: number
-  type: PhotosPhotoSizesType
 }

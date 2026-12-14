@@ -1,6 +1,6 @@
 import { computed, defineComponent } from 'vue'
 import * as Attach from 'model/Attach'
-import { useGlobalModal } from 'hooks'
+import { useGlobalModal, usePixelDensity } from 'hooks'
 import { NonEmptyArray } from 'misc/utils'
 import { AttachGif } from './AttachGif'
 import { generateMediaLayout, MediaLayoutItem } from './generateMediaLayout'
@@ -21,22 +21,44 @@ const formatDuration = (seconds: number) => {
 }
 
 export const AttachMedia = defineComponent<Props>((props) => {
-  const layout = computed(() => generateMediaLayout(props.media))
+  const isDense = usePixelDensity()
+  const layout = computed(() => generateMediaLayout(props.media, isDense.value ? 2 : 1))
   const { photoViewerModal } = useGlobalModal()
 
-  const renderItem = ({ media, width, height }: MediaLayoutItem) => {
+  const renderItem = ({
+    media,
+    width,
+    height,
+    preferredWidth,
+    estimatedSize
+  }: MediaLayoutItem) => {
+    const fit = media.kind === 'Video' ? 'cover' : 'contain'
+    const image = Attach.selectMediaImage(media, estimatedSize, fit)
+    const preview = Attach.selectMediaImage(media, { width: 75, height: 75 }, fit)
+
+    const style = {
+      width: `${preferredWidth}px`,
+      aspectRatio: width / height,
+      flexGrow: width / height
+    }
+
     switch (media.kind) {
       case 'Photo':
         return (
-          <Image
+          <div
             key={Attach.id(media)}
             class="AttachMedia__item"
-            src={media.image.url}
-            previewSrc={media.sizes.get('s')?.url}
-            width={width}
-            height={height}
-            onClick={() => photoViewerModal.open({ url: media.image.url })}
-          />
+            style={style}
+          >
+            <Image
+              class="AttachMedia__image"
+              src={image?.url ?? media.image.url}
+              previewSrc={preview?.url}
+              width={width}
+              height={height}
+              onClick={() => photoViewerModal.open({ url: media.image.url })}
+            />
+          </div>
         )
 
       case 'Video':
@@ -44,15 +66,16 @@ export const AttachMedia = defineComponent<Props>((props) => {
           <a
             key={Attach.id(media)}
             class="AttachMedia__item AttachMedia__video"
-            style={{ aspectRatio: width / height }}
+            style={style}
             href={media.playerUrl ?? `https://vk.com/video${media.ownerId}_${media.id}`}
             target="_blank"
             rel="noopener noreferrer"
           >
-            {media.thumbnail && (
+            {image && (
               <Image
                 class="AttachMedia__image"
-                src={media.thumbnail.url}
+                src={image.url}
+                previewSrc={preview?.url}
                 width={width}
                 height={height}
               />
@@ -71,7 +94,10 @@ export const AttachMedia = defineComponent<Props>((props) => {
             gif={media}
             width={width}
             height={height}
+            poster={image?.url}
+            previewSrc={preview?.url}
             isOnlyMedia={props.media.length === 1}
+            style={style}
           />
         )
     }

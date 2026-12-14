@@ -1,5 +1,6 @@
 import { defineComponent } from 'vue'
 import { useServices } from 'services'
+import * as Attach from 'model/Attach'
 import { ComposerAttachCard } from './ComposerAttachCard'
 import { ComposerAttachPhoto } from './ComposerAttachPhoto'
 import { AttachPreview } from 'ui/messenger/ConvoComposer/useComposerAttaches'
@@ -38,7 +39,10 @@ export const ComposerAttach = defineComponent<Props>((props) => {
       case 'Video':
         return (
           <ComposerAttachCard
-            image={attach.thumbnail?.url}
+            image={Attach.selectMediaImage(attach, {
+              width: 32 * window.devicePixelRatio,
+              height: 32 * window.devicePixelRatio
+            }, 'cover')?.url}
             icon={<Icon24Info />}
             title={lang.usePlural('me_message_attach_video', 1)}
             subtitle={attach.title}
@@ -48,7 +52,10 @@ export const ComposerAttach = defineComponent<Props>((props) => {
       case 'Gif':
         return (
           <ComposerAttachCard
-            image={attach.thumbnail?.url}
+            image={Attach.selectMediaImage(attach, {
+              width: 32 * window.devicePixelRatio,
+              height: 32 * window.devicePixelRatio
+            }, 'cover')?.url}
             icon={<Icon24Info />}
             title={lang.usePlural('me_message_attach_gif', 1)}
             subtitle={attach.title}

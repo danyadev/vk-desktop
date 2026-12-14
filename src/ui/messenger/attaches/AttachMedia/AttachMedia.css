@@ -28,6 +28,7 @@
 }
 
 .AttachMedia__item {
+  position: relative;
   min-width: 50px;
   min-height: 50px;
   max-height: 500px;
@@ -38,15 +39,17 @@
   cursor: pointer;
 }
 
-.AttachMedia__video,
-.AttachMedia__gif {
-  position: relative;
-}
-
 .AttachMedia__image,
 .AttachMedia__gifVideo {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.AttachMedia__gifVideo {
+  display: block;
+  object-fit: contain;
 }
 
 .AttachMedia__video .Image__img {
@@ -69,8 +72,7 @@
   transition: background-color var(--fastTransition);
 }
 
-.AttachMedia__video:hover .AttachMedia__play,
-.AttachMedia__gif:hover .AttachMedia__play {
+.AttachMedia__item:hover .AttachMedia__play {
   background: var(--vkui--color_overlay_primary--active);
 }
 
@@ -90,13 +92,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.AttachMedia__gifVideo {
-  position: absolute;
-  inset: 0;
-  display: block;
-  object-fit: contain;
 }
 
 .AttachMedia__gif .AttachMedia__gifSave {

@@ -69,7 +69,6 @@ export function fromApiAttaches(
 
       case 'photo': {
         const photo = apiAttach.photo && fromApiAttachPhoto(apiAttach.photo)
-
         if (!photo) {
           addUnknown(apiAttach)
           break
@@ -81,7 +80,6 @@ export function fromApiAttaches(
 
       case 'video': {
         const video = apiAttach.video && fromApiAttachVideo(apiAttach.video)
-
         if (!video) {
           addUnknown(apiAttach)
           break
@@ -93,12 +91,10 @@ export function fromApiAttaches(
 
       case 'doc': {
         const gif = apiAttach.doc && fromApiAttachGif(apiAttach.doc)
-
         if (!gif) {
           addUnknown(apiAttach)
           break
         }
-        console.log(gif)
 
         attaches.media = [...(attaches.media ?? []), gif]
         break
@@ -126,7 +122,6 @@ export function fromApiAttaches(
 
       case 'wall': {
         const wall = apiAttach.wall && fromApiAttachWall(apiAttach.wall)
-
         if (!wall) {
           addUnknown(apiAttach)
           break
@@ -179,7 +174,13 @@ function fromApiAttachWall(apiWall: MessagesMessageAttachmentWall): Attach.Wall 
 }
 
 export function fromApiAttachPhoto(apiPhoto: PhotosPhoto): Attach.Photo | undefined {
-  if (!apiPhoto.orig_photo) {
+  const sizes = fromApiImageSizes(apiPhoto.sizes ?? [])
+  const image =
+    apiPhoto.orig_photo ??
+    Attach.largestImage(Attach.imagesByType(sizes, Attach.PHOTO_PROPORTIONAL_SIZES)) ??
+    Attach.largestImage([...sizes.values()])
+
+  if (!image) {
     return
   }
 
@@ -188,19 +189,31 @@ export function fromApiAttachPhoto(apiPhoto: PhotosPhoto): Attach.Photo | undefi
     id: apiPhoto.id,
     ownerId: Peer.resolveOwnerId(apiPhoto.owner_id),
     accessKey: apiPhoto.access_key,
-    image: apiPhoto.orig_photo,
-    sizes: fromApiImageSizes(apiPhoto.sizes ?? [])
+    image,
+    sizes
   }
 }
 
 function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
-  if (!apiVideo.id || !apiVideo.owner_id) return
+  if (!apiVideo.id || !apiVideo.owner_id) {
+    return
+  }
 
-  const images = apiVideo.image?.length ? apiVideo.image : apiVideo.first_frame ?? []
-  const thumbnail = pickThumbnail(images, 640)
-  const dimensions = apiVideo.width && apiVideo.height
-    ? { width: apiVideo.width, height: apiVideo.height }
-    : thumbnail ?? { width: 640, height: 360 }
+  const images = apiVideo.image?.map((image) => ({
+    url: image.url,
+    width: image.width,
+    height: image.height,
+    isPadded: image.with_padding === 1
+  })) ?? []
+  const firstFrames = fromApiImageList(apiVideo.first_frame ?? [])
+
+  const dimensions =
+    Attach.largestImage(images.filter((image) => !image.isPadded)) ??
+    Attach.largestImage(images) ??
+    Attach.largestImage(firstFrames ?? []) ??
+    (apiVideo.width && apiVideo.height
+      ? { width: apiVideo.width, height: apiVideo.height }
+      : undefined)
 
   return {
     kind: 'Video',
@@ -209,24 +222,37 @@ function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
     accessKey: apiVideo.access_key,
     title: apiVideo.title ?? '',
     duration: apiVideo.duration ?? 0,
-    thumbnail,
-    width: dimensions.width,
-    height: dimensions.height,
+    cover: isNonEmptyArray(images) ? images : undefined,
+    firstFrames,
+    width: dimensions?.width ?? 640,
+    height: dimensions?.height ?? 360,
     playerUrl: apiVideo.player
   }
 }
 
 function fromApiAttachGif(apiDoc: DocsDoc): Attach.Gif | undefined {
-  if (apiDoc.type !== 3 && apiDoc.ext.toLowerCase() !== 'gif') return
+  if (apiDoc.type !== 3) {
+    return
+  }
 
-  const images = apiDoc.preview?.photo?.sizes?.map((image) => ({
-    url: image.src,
-    width: image.width,
-    height: image.height
-  })) ?? []
-  const thumbnail = pickThumbnail(images, 510)
+  const previewSizes = fromApiImageSizes(
+    apiDoc.preview?.photo?.sizes?.map(({ type, src, width, height }) => ({
+      type,
+      url: src,
+      width,
+      height
+    })) ?? []
+  )
+
   const video = apiDoc.preview?.video
-  if (!video?.src && !apiDoc.url) return
+  if (!video?.src && !apiDoc.url) {
+    return
+  }
+
+  const dimensions =
+    video ??
+    Attach.largestImage(Attach.imagesByType(previewSizes, Attach.DOC_PROPORTIONAL_SIZES)) ??
+    Attach.largestImage([...previewSizes.values()])
 
   return {
     kind: 'Gif',
@@ -237,18 +263,10 @@ function fromApiAttachGif(apiDoc: DocsDoc): Attach.Gif | undefined {
     size: apiDoc.size,
     url: apiDoc.url,
     videoUrl: video?.src,
-    thumbnail,
-    width: thumbnail?.width ?? video?.width ?? 320,
-    height: thumbnail?.height ?? video?.height ?? 240
+    previewSizes,
+    width: dimensions?.width ?? 320,
+    height: dimensions?.height ?? 240
   }
-}
-
-function pickThumbnail(images: BaseImage[], minWidth: number): BaseImage | undefined {
-  const sorted = images
-    .filter((image) => image.url && image.width > 0 && image.height > 0)
-    .sort((a, b) => a.width - b.width)
-
-  return sorted.find((image) => image.width >= minWidth) ?? sorted.at(-1)
 }
 
 function fromApiImageList(apiImages: BaseImage[]): Attach.ImageList | undefined {

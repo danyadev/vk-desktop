@@ -1,21 +1,69 @@
 import * as Attach from 'model/Attach'
 
-export type MediaLayoutItem = {
+const MAX_ROW_WIDTH = 580
+const MAX_ITEM_HEIGHT = 500
+const MIN_ITEM_SIZE = 50
+const ITEM_GAP = 3
+
+type LayoutItem = {
   media: Attach.Media
   width: number
   height: number
 }
 
-export function generateMediaLayout(media: Attach.Media[]) {
-  const layoutItems = media.map<MediaLayoutItem>((item) => {
-    const dimensions = item.kind === 'Photo' ? item.image : item
-    return { media: item, width: dimensions.width, height: dimensions.height }
-  })
-
-  return groupMediaIntoRows(layoutItems)
+export type MediaLayoutItem = LayoutItem & {
+  preferredWidth: number
+  estimatedSize: { width: number, height: number }
 }
 
-function groupMediaIntoRows(layoutItems: MediaLayoutItem[]) {
+export function generateMediaLayout(
+  media: Attach.Media[],
+  pixelRatio: number
+): MediaLayoutItem[][] {
+  const layoutItems = media.map<LayoutItem>((item) => {
+    const dimensions = item.kind === 'Photo' ? item.image : item
+
+    return {
+      media: item,
+      width: dimensions.width || 320,
+      height: dimensions.height || 320
+    }
+  })
+
+  return groupMediaIntoRows(layoutItems).map((row) => {
+    const totalRatio = row.reduce(
+      (sum, item) => sum + item.width / item.height,
+      0
+    )
+
+    const availableWidth = MAX_ROW_WIDTH - (row.length - 1) * ITEM_GAP
+
+    const estimatedHeight = Math.min(
+      MAX_ITEM_HEIGHT,
+      availableWidth / totalRatio
+    )
+
+    const preferredHeight = Math.min(
+      MAX_ITEM_HEIGHT,
+      Math.max(...row.map((item) => item.height))
+    )
+
+    return row.map((item) => {
+      const ratio = item.width / item.height
+
+      return {
+        ...item,
+        preferredWidth: preferredHeight * ratio,
+        estimatedSize: {
+          width: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight * ratio) * pixelRatio),
+          height: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight) * pixelRatio)
+        }
+      }
+    })
+  })
+}
+
+function groupMediaIntoRows(layoutItems: LayoutItem[]) {
   const count = layoutItems.length
   const preferVerticalPositioning = layoutItems.reduce(
     (ratio, item) => ratio + item.width / item.height,

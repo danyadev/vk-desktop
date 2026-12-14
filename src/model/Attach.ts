@@ -41,7 +41,8 @@ export type Video = {
   accessKey?: string
   title: string
   duration: number
-  thumbnail?: Image
+  cover: VideoImageList | undefined
+  firstFrames: ImageList | undefined
   width: number
   height: number
   playerUrl?: string
@@ -56,7 +57,7 @@ export type Gif = {
   size: number
   url?: string
   videoUrl?: string
-  thumbnail?: Image
+  previewSizes: ImageSizes
   width: number
   height: number
 }
@@ -109,22 +110,39 @@ type Image = {
   height: number
 }
 
+export type VideoImage = Image & {
+  isPadded?: boolean
+}
+
 export type ImageList = NonEmptyArray<Image>
+export type VideoImageList = NonEmptyArray<VideoImage>
 
-export type ImageSize =
-  | 's' // сторона <= 75px
-  | 'm' // сторона <= 130px
-  | 'x' // сторона <= 604px
-  | 'y' // сторона <= 807px
-  | 'z' // размер <= 1080x1024px
-  | 'w' // размер <= 2560x2048px
-  | 'o' // кроп со стороной <= 130px; для preview документа - оригинальный размер
-  | 'p' // кроп со стороной <= 200px
-  | 'q' // кроп со стороной <= 320px
-  | 'r' // кроп со стороной <= 510px
-  | 'k' // ровно 1074x480px
-  | 'l' // ровно 537x240px
+export type PhotoImageSize =
+  | 's' // вписывается в 75x75px
+  | 'm' // вписывается в 130x130px
+  | 'x' // вписывается в 604x604px
+  | 'y' // вписывается в 807x807px
+  | 'z' // вписывается в 1280x1080px
+  | 'w' // вписывается в 2560x2160px
+  | 'base' // максимальный размер
+  | 'o' // кроп шириной до 130px
+  | 'p' // кроп шириной до 200px
+  | 'q' // кроп шириной до 320px
+  | 'r' // кроп шириной до 510px
+  | 'k' // превью ссылки 1074x480px
+  | 'l' // превью ссылки 537x240px
 
+export type DocImageSize =
+  | 'd' // вписывается в 192x192px
+  | 'i' // вписывается в 288x288px
+  | 'x' // вписывается в 604x604px
+  | 'y' // вписывается в 807x807px
+  | 'z' // вписывается в 1280x1280px
+  | 'o' // исходный размер превью
+  | 's' // вписывается в 100x75px с возможным кропом
+  | 'm' // вписывается в 130x100px с возможным кропом
+
+export type ImageSize = PhotoImageSize | DocImageSize
 export type ImageSizes = Map<ImageSize, Image>
 
 export function kindsCount(attaches: Attaches): number {
@@ -448,4 +466,99 @@ export function remove(attaches: Attaches, attach: SingleAttach) {
       break
     }
   }
+}
+
+export const PHOTO_PROPORTIONAL_SIZES: PhotoImageSize[] = [
+  'base',
+  'w',
+  'z',
+  'y',
+  'x',
+  'm',
+  's'
+]
+
+export const DOC_PROPORTIONAL_SIZES: DocImageSize[] = [
+  'o',
+  'z',
+  'y',
+  'x',
+  'i',
+  'd'
+]
+
+export function selectImage(
+  images: Image[],
+  size: { width: number, height?: number } | { width?: number, height: number },
+  fit: 'contain' | 'cover' = 'contain'
+): Image | undefined {
+  const candidates = images
+    .filter((image) => image.width > 0 && image.height > 0)
+    .map((image) => {
+      const widthScale = (size.width ?? 0) / image.width
+      const heightScale = (size.height ?? 0) / image.height
+      const scale = fit === 'contain' && size.width && size.height
+        ? Math.min(widthScale, heightScale)
+        : Math.max(widthScale, heightScale)
+
+      return { image, scale }
+    })
+    .sort((a, b) => b.scale - a.scale)
+
+  return (
+    candidates.find(({ scale }) => scale <= 1)?.image ??
+    candidates.at(-1)?.image ??
+    images[0]
+  )
+}
+
+export function selectMediaImage(
+  media: Media,
+  size: { width: number, height?: number } | { width?: number, height: number },
+  fit: 'contain' | 'cover' = 'contain'
+): Image | undefined {
+  const groups = mediaImageGroups(media)
+
+  for (const images of groups) {
+    const image = selectImage(images, size, fit)
+    if (image && image.width > 0 && image.height > 0) return image
+  }
+
+  return groups.flat().find((image) => image.url)
+}
+
+function mediaImageGroups(media: Media): Image[][] {
+  switch (media.kind) {
+    case 'Photo':
+      return [
+        imagesByType(media.sizes, PHOTO_PROPORTIONAL_SIZES),
+        [...media.sizes.values()]
+      ]
+
+    case 'Gif':
+      return [
+        imagesByType(media.previewSizes, DOC_PROPORTIONAL_SIZES),
+        [...media.previewSizes.values()]
+      ]
+
+    case 'Video':
+      return [
+        media.cover?.filter((image) => !image.isPadded) ?? [],
+        media.cover ?? [],
+        media.firstFrames ?? []
+      ]
+  }
+}
+
+export function imagesByType(
+  sizes: ImageSizes,
+  sizeTypes: ImageSize[]
+): Image[] {
+  return sizeTypes
+    .map((type) => sizes.get(type))
+    .filter((image): image is Image => image !== undefined)
+}
+
+export function largestImage(images: Image[]): Image | undefined {
+  return images.sort((a, b) => b.width * b.height - a.width * a.height)[0]
 }

@@ -20,7 +20,12 @@ export const ComposerAttachPhoto = defineComponent<Props>((props) => {
 
   return () => {
     const { photo } = props
-    const src = photo ? photo.sizes.get('x')?.url ?? photo.image.url : objectUrl
+    const src = photo
+      ? Attach.selectMediaImage(photo, {
+        width: 100 * window.devicePixelRatio,
+        height: 100 * window.devicePixelRatio
+      }, 'cover')?.url ?? photo.image.url
+      : objectUrl
 
     return (
       <img
