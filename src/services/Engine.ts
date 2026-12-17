@@ -19,6 +19,8 @@ export class Engine {
   active = false
   credentials: MessagesLongpollCredentials | null = null
 
+  private retryResolver?: () => void
+
   constructor(private api: IApi.Api) {}
 
   async start(
@@ -34,92 +36,119 @@ export class Engine {
     this.active = true
     this.credentials = credentials
 
-    while (this.active) {
-      const { server, key, ts, pts } = this.credentials
-      const timeoutSignal = AbortSignal.timeout(ENGINE_FETCH_TIMEOUT)
+    let failReason = IEngine.FailReason.OTHER
 
-      const result = await fetch(`https://${server}?act=a_check`, {
-        method: 'POST',
-        body: toUrlParams({
-          key,
-          ts,
-          version: IEngine.VERSION,
-          mode: ENGINE_MODE,
-          wait: connection.status === 'syncing' ? 0 : ENGINE_MAX_CONNECTION_DURATION_SEC
-        }),
-        signal: timeoutSignal
-      })
-        .then<IEngine.Response | null>((response) => {
-          if (response.status !== 200) return null
-          return response.json()
+    try {
+      while (true) {
+        failReason = IEngine.FailReason.OTHER
+
+        const { server, key, ts, pts } = this.credentials
+        const timeoutSignal = AbortSignal.timeout(ENGINE_FETCH_TIMEOUT)
+
+        const result = await fetch(`https://${server}?act=a_check`, {
+          method: 'POST',
+          body: toUrlParams({
+            key,
+            ts,
+            version: IEngine.VERSION,
+            mode: ENGINE_MODE,
+            wait: connection.status === 'syncing' ? 0 : ENGINE_MAX_CONNECTION_DURATION_SEC
+          }),
+          signal: timeoutSignal
         })
-        .catch(() => null)
+          .then<IEngine.Response | null>((response) => {
+            if (response.status !== 200) return null
+            return response.json()
+          })
+          .catch(() => null)
 
-      if (!result) {
-        // Получили ошибку сети, просто делаем запрос еще раз
-        connection.status = 'syncing'
-        await sleep(2500)
-        continue
-      }
+        if (!result) {
+          // Получили ошибку сети, просто делаем запрос еще раз
+          connection.status = 'syncing'
+          await sleep(2500)
+          continue
+        }
 
-      if ('failed' in result) {
-        connection.status = 'syncing'
+        if ('failed' in result) {
+          connection.status = 'syncing'
 
-        switch (result.failed) {
-          case 1:
-            try {
+          switch (result.failed) {
+            case 1:
+              failReason = IEngine.FailReason.SYNC_ERROR
               this.credentials = await handleEngineResync(IEngine.VERSION, pts)
               connection.status = 'connected'
               continue
-            } catch (error) {
-              if (error instanceof IEngine.ResyncInvalidateCacheError) {
-                onFail(IEngine.FailReason.INVALIDATE_CACHE)
-              } else {
-                onFail(IEngine.FailReason.SYNC_ERROR)
-              }
 
-              console.error(error)
-              throw new Error('[engine] Resync failed', { cause: error })
-            }
+            case 2: {
+              failReason = IEngine.FailReason.RETRIEVE_KEY_ERROR
 
-          case 2: {
-            try {
-              const { key } = await this.api.fetch('messages.getLongPollServer', {
-                lp_version: IEngine.VERSION,
-                need_pts: 0
-              }, { retries: Infinity })
+              const { key } = await this.retryOnFailure(() => (
+                this.api.fetch('messages.getLongPollServer', {
+                  lp_version: IEngine.VERSION,
+                  need_pts: 0
+                }, { retries: Infinity })
+              ))
 
               this.credentials.key = key
               continue
-            } catch (error) {
-              onFail(IEngine.FailReason.RETRIEVE_KEY_ERROR)
-              console.error(error)
-              throw new Error('[engine] Couldn\'t obtain a new key', { cause: error })
             }
+
+            case 4:
+            default:
+              throw new Error('[engine] Failed: ' + JSON.stringify(result))
           }
-
-          case 4:
-          default:
-            onFail(IEngine.FailReason.OTHER)
-            throw new Error('[engine] Failed: ' + JSON.stringify(result))
         }
-      }
 
-      this.credentials.ts = result.ts
-      this.credentials.pts = result.pts
-
-      try {
+        failReason = IEngine.FailReason.SYNC_ERROR
         await handleEngineUpdates(result.updates)
-      } catch (error) {
-        onFail(IEngine.FailReason.SYNC_ERROR)
-        console.error(error)
-        throw new Error('[engine] Update handling failed', { cause: error })
+
+        this.credentials.ts = result.ts
+        this.credentials.pts = result.pts
+        connection.status = 'connected'
       }
-      connection.status = 'connected'
+    } catch (error) {
+      console.error('[engine] Failed', error)
+
+      onFail(error instanceof IEngine.ResyncInvalidateCacheError
+        ? IEngine.FailReason.INVALIDATE_CACHE
+        : failReason)
+    } finally {
+      this.active = false
+      this.retryResolver = undefined
+      connection.status = 'disconnected'
     }
   }
 
-  stop() {
-    this.active = false
+  async retryOnFailure<T>(operation: () => Promise<T>): Promise<T> {
+    const { connection } = useConvosStore()
+
+    while (true) {
+      try {
+        return await operation()
+      } catch (error) {
+        if (!(
+          error instanceof IApi.FetchError ||
+          error instanceof IApi.MethodError ||
+          error instanceof IApi.ExecuteError
+        )) {
+          throw error
+        }
+
+        console.warn('[engine] Retry failed', error)
+
+        await new Promise<void>((resolve) => {
+          this.retryResolver = resolve
+          connection.status = 'syncFailed'
+        })
+
+        connection.status = 'syncing'
+      }
+    }
+  }
+
+  retry(): void {
+    const resolve = this.retryResolver
+    this.retryResolver = undefined
+    resolve?.()
   }
 }

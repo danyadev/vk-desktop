@@ -16,7 +16,7 @@ export async function handleEngineResync(
   lpVersion: number,
   pts: number
 ): Promise<MessagesLongpollCredentials> {
-  const { api } = useServices()
+  const { api, engine } = useServices()
   const { convos, lists } = useConvosStore()
 
   let conversationsSource: string | undefined
@@ -30,7 +30,7 @@ export async function handleEngineResync(
     server_version: newPts,
     conversations_source: nextConversationsSource,
     invalidate_all: invalidateAll
-  } = await api.fetch('messages.getDiff', {
+  } = await engine.retryOnFailure(() => api.fetch('messages.getDiff', {
     lp_version: lpVersion,
     from_version: pts,
     fields: PEER_FIELDS,
@@ -43,7 +43,7 @@ export async function handleEngineResync(
       'credentials'
     ].join(','),
     conversations_limit: 50
-  }, { retries: Infinity })
+  }, { retries: Infinity }))
 
   if (!credentials || !newPts) {
     throw new Error('[handleEngineResync] messages.getDiff hasn\'t returned credentials')
@@ -64,7 +64,7 @@ export async function handleEngineResync(
       groups,
       conversations_source: nextConversationsSource,
       invalidate_all: invalidateAll
-    } = await api.fetch('messages.getDiff', {
+    } = await engine.retryOnFailure(() => api.fetch('messages.getDiff', {
       lp_version: lpVersion,
       from_version: pts,
       to_version: newPts,
@@ -72,7 +72,7 @@ export async function handleEngineResync(
       extended_filters: ['profiles', 'groups', 'messages'].join(','),
       conversations_source: conversationsSource,
       conversations_limit: 50
-    }, { retries: Infinity })
+    }, { retries: Infinity }))
 
     if (invalidateAll) {
       throw new IEngine.ResyncInvalidateCacheError()

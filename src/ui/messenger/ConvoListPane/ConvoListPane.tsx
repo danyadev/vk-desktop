@@ -135,9 +135,7 @@ export const ConvoListPane = defineComponent<Props>((props) => {
         </TabPage>
       </TabView>
 
-      {!props.compact && (
-        <SyncStatus edge="top" show={!searchOpen.value && route.name !== 'Convo'} />
-      )}
+      {!props.compact && <SyncStatus edge="top" show={route.name !== 'Convo'} />}
     </div>
   )
 }, {

@@ -788,14 +788,14 @@ export async function loadMissingData({
   missingUsers,
   missingGroups
 }: MissingDataMeta) {
-  const { api } = useServices()
+  const { api, engine } = useServices()
 
   const [
     getDiffContentResponse,
     convosResponse,
     usersResponse,
     groupsResponse
-  ] = await api.fetchParallel([
+  ] = await engine.retryOnFailure(() => api.fetchParallel([
     missingCmidsByConvo.size && api.buildMethod('messages.getDiffContent', {
       conversation_messages: JSON.stringify(
         [...missingCmidsByConvo].map(([peerId, cmids]) => ({
@@ -820,7 +820,7 @@ export async function loadMissingData({
       group_ids: [...missingGroups].join(','),
       fields: PEER_FIELDS
     })
-  ], { retries: Infinity })
+  ], { retries: Infinity }))
 
   const apiConvosMap = new Map<Peer.Id, MessagesConversation>()
   const apiMessagesMap = new Map<Peer.Id, Map<Message.Cmid, MessagesMessage>>()

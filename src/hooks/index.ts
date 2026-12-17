@@ -1,4 +1,5 @@
 export { provideConvoSession, useConvoSession } from './providers'
+export { useColumnsLayout } from './useColumnsLayout'
 export { useConvoSearch } from './useConvoSearch'
 export { useMessageSearch } from './useMessageSearch'
 export { useConvoSubtitle } from './useConvoSubtitle'

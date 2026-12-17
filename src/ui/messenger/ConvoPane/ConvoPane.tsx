@@ -6,6 +6,7 @@ import { useConvosStore } from 'store/convos'
 import { insertConvos, insertPeers } from 'actions'
 import { PEER_FIELDS } from 'misc/constants'
 import { ConvoView } from 'ui/messenger/ConvoPane/ConvoView'
+import { SyncStatus } from 'ui/messenger/SyncStatus/SyncStatus'
 import { LoadError } from 'ui/ui/LoadError/LoadError'
 import { Spinner } from 'ui/ui/Spinner/Spinner'
 import './ConvoPane.css'
@@ -60,10 +61,13 @@ export const ConvoPane = defineComponent(() => {
       return <ConvoView convo={convo.value} />
     }
 
-    if (isLoadingFailed.value) {
-      return <LoadError onRetry={loadConvo} class="ConvoPane__loadError" />
-    }
-
-    return <Spinner class="ConvoPane__spinner" size="regular" />
+    return (
+      <div class="ConvoPane">
+        <SyncStatus edge="bottom" />
+        {isLoadingFailed.value
+          ? <LoadError onRetry={loadConvo} class="ConvoPane__loadError" />
+          : <Spinner class="ConvoPane__spinner" size="regular" />}
+      </div>
+    )
   }
 })

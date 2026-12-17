@@ -206,6 +206,9 @@ export const ru = {
   me_chat_leaved_status: 'Вы вышли из чата',
   me_chat_kicked_status: 'Вы были исключены из чата',
   me_syncing: 'Синхронизация...',
+  me_sync_failed: 'Ошибка синхронизации.',
+  me_sync_disconnected: 'Синхронизация остановлена.',
+  me_sync_reload_app: 'Перезагрузить',
 
   me_convo_composer_placeholder: 'Напишите сообщение...',
   me_convo_composer_editing: 'Редактирование сообщения',
