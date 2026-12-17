@@ -297,7 +297,7 @@ export class Api implements IApi.Api {
     params: IApi.MethodParams<Method> = {},
     fetchOptions: IApi.FetchOptions = {}
   ): Promise<Methods[Method]['response']> {
-    await this.semaphore.lock()
+    await this.semaphore.lock(fetchOptions.signal)
 
     const { lang } = useSettingsStore()
     const { viewer } = useViewerStore()
