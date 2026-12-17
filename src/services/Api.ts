@@ -15,6 +15,7 @@ const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
   'messages.getConversations',
   'messages.getDiffContent',
   'messages.getDiff',
+  'messages.getLongPollServer',
   'account.setSilenceMode',
   'account.ban',
   'account.unban',
