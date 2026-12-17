@@ -43,8 +43,8 @@ export const Messenger = defineComponent(() => {
       case IEngine.FailReason.RETRIEVE_KEY_ERROR:
         engineFailReason.value = lang.use('engineFailModal_description_retrieve_key')
         break
-      case IEngine.FailReason.RESYNC_ERROR:
-        engineFailReason.value = lang.use('engineFailModal_description_resync')
+      case IEngine.FailReason.SYNC_ERROR:
+        engineFailReason.value = lang.use('engineFailModal_description_sync')
         break
       case IEngine.FailReason.INVALIDATE_CACHE:
         engineFailReason.value = lang.use('engineFailModal_description_invalidate_cache')

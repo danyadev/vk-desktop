@@ -72,7 +72,7 @@ export class Engine {
               if (error instanceof IEngine.ResyncInvalidateCacheError) {
                 onFail(IEngine.FailReason.INVALIDATE_CACHE)
               } else {
-                onFail(IEngine.FailReason.RESYNC_ERROR)
+                onFail(IEngine.FailReason.SYNC_ERROR)
               }
 
               console.error(error)
@@ -105,7 +105,13 @@ export class Engine {
       this.credentials.ts = result.ts
       this.credentials.pts = result.pts
 
-      await handleEngineUpdates(result.updates)
+      try {
+        await handleEngineUpdates(result.updates)
+      } catch (error) {
+        onFail(IEngine.FailReason.SYNC_ERROR)
+        console.error(error)
+        throw new Error('[engine] Update handling failed', { cause: error })
+      }
       connection.status = 'connected'
     }
   }
