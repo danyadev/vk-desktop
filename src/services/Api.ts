@@ -9,7 +9,9 @@ import { Semaphore } from 'misc/Semaphore'
 
 const API_DEFAULT_FETCH_TIMEOUT = 20000
 const API_MIN_RETRY_DELAY = 500
-const API_RATE_LIMIT_WINDOW = 1000
+
+const API_DEFAULT_RATE_LIMIT = { capacity: 3, window: 1000 }
+const API_MESSENGER_RATE_LIMIT = { capacity: 9, window: 2000 }
 
 const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
   'messages.getConversations',
@@ -30,8 +32,7 @@ const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
 ]
 
 export class Api implements IApi.Api {
-  // TODO: сделать Map<AccessToken, Semaphore>
-  private semaphore = new Semaphore(3, API_RATE_LIMIT_WINDOW)
+  private semaphores = new Map<string | undefined, Semaphore>()
   private globalErrorHandler?: Promise<unknown>
 
   constructor(private refreshMessengerToken: (exchangeToken: string) => Promise<string>) {}
@@ -41,16 +42,39 @@ export class Api implements IApi.Api {
     params: IApi.MethodParams<Method>,
     fetchOptions: IApi.FetchOptions = {}
   ): Promise<Methods[Method]['response']> {
+    const { lang } = useSettingsStore()
+    const { viewer } = useViewerStore()
     const { retries = 0 } = fetchOptions
     let takenAttempts = 0
 
-    fetchOptions.messengerToken ??= METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN.includes(method)
+    if (!params.access_token) {
+      fetchOptions.messengerToken ??= METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN.includes(method)
+    }
+
+    const rateLimit = fetchOptions.messengerToken
+      ? API_MESSENGER_RATE_LIMIT
+      : API_DEFAULT_RATE_LIMIT
 
     while (true) {
       takenAttempts++
 
+      const fullParams: IApi.MethodParams<Method> = {
+        access_token: fetchOptions.messengerToken ? viewer?.messengerToken : viewer?.accessToken,
+        v: IApi.VERSION,
+        lang,
+        ...params
+      }
+      const anonymToken = 'anonymous_token' in params && typeof params.anonymous_token === 'string'
+        ? params.anonymous_token
+        : undefined
+      const semaphore = this.getSemaphore(
+        anonymToken || fullParams.access_token,
+        rateLimit.capacity,
+        rateLimit.window
+      )
+
       try {
-        return await this.doFetch(method, params, fetchOptions)
+        return await this.doFetch(method, fullParams, fetchOptions, semaphore)
       } catch (err) {
         let skipBackoff = false
 
@@ -64,7 +88,7 @@ export class Api implements IApi.Api {
             const {
               resetAttempts,
               needSkipBackoff
-            } = await this.handleErrors(err, params, fetchOptions)
+            } = await this.handleErrors(err, params, fetchOptions, rateLimit.window)
 
             if (resetAttempts) {
               takenAttempts = 0
@@ -193,7 +217,8 @@ export class Api implements IApi.Api {
   private async handleErrors<Method extends keyof Methods>(
     apiError: IApi.MethodError | IApi.ExecuteError,
     params: IApi.MethodParams<Method>,
-    fetchOptions: IApi.FetchOptions
+    fetchOptions: IApi.FetchOptions,
+    rateLimitWindow: number
   ): Promise<{ resetAttempts: boolean, needSkipBackoff: boolean }> {
     if (this.globalErrorHandler) {
       try {
@@ -240,7 +265,7 @@ export class Api implements IApi.Api {
 
       // Слишком много запросов в секунду
       case 6: {
-        await sleep(API_RATE_LIMIT_WINDOW, fetchOptions.signal)
+        await sleep(rateLimitWindow, fetchOptions.signal)
         return { resetAttempts: true, needSkipBackoff: true }
       }
 
@@ -294,13 +319,11 @@ export class Api implements IApi.Api {
 
   private async doFetch<Method extends keyof Methods>(
     method: Method,
-    params: IApi.MethodParams<Method> = {},
-    fetchOptions: IApi.FetchOptions = {}
+    fullParams: IApi.MethodParams<Method>,
+    fetchOptions: IApi.FetchOptions,
+    semaphore: Semaphore
   ): Promise<Methods[Method]['response']> {
-    await this.semaphore.lock(fetchOptions.signal)
-
-    const { lang } = useSettingsStore()
-    const { viewer } = useViewerStore()
+    await semaphore.lock(fetchOptions.signal)
 
     const abortController = new AbortController()
     const abortTimeoutId = window.setTimeout(
@@ -313,13 +336,6 @@ export class Api implements IApi.Api {
 
     try {
       fetchOptions.signal?.throwIfAborted()
-
-      const fullParams: IApi.MethodParams<Method> = {
-        access_token: fetchOptions.messengerToken ? viewer?.messengerToken : viewer?.accessToken,
-        v: IApi.VERSION,
-        lang,
-        ...params
-      }
 
       const response = await fetch(`https://api.vk.com/method/${method}`, {
         method: 'POST',
@@ -364,7 +380,16 @@ export class Api implements IApi.Api {
     } finally {
       fetchOptions.signal?.removeEventListener('abort', abortBySignal)
       window.clearTimeout(abortTimeoutId)
-      this.semaphore.release()
+      semaphore.release()
     }
+  }
+
+  private getSemaphore(token: string | undefined, capacity: number, window: number): Semaphore {
+    let semaphore = this.semaphores.get(token)
+    if (!semaphore) {
+      semaphore = new Semaphore(capacity, window)
+      this.semaphores.set(token, semaphore)
+    }
+    return semaphore
   }
 }
