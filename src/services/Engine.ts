@@ -49,7 +49,10 @@ export class Engine {
         }),
         signal: timeoutSignal
       })
-        .then<IEngine.Response>((response) => response.json())
+        .then<IEngine.Response | null>((response) => {
+          if (response.status !== 200) return null
+          return response.json()
+        })
         .catch(() => null)
 
       if (!result) {
