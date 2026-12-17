@@ -120,6 +120,7 @@ export class Auth {
 
   async getMessengerAnonymToken(abortSignal?: AbortSignal) {
     const { token } = await this.api.fetch('auth.getAnonymToken', {
+      access_token: undefined,
       client_id: Auth.MESSENGER_APP_ID,
       client_secret: Auth.MESSENGER_APP_SECRET
     }, { signal: abortSignal })

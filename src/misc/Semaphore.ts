@@ -3,30 +3,38 @@ export class Semaphore {
 
   constructor(private resources: number, private readonly window: number) {}
 
-  lock(signal?: AbortSignal): Promise<void> {
+  async lock(signal?: AbortSignal): Promise<() => void> {
+    signal?.throwIfAborted()
+
     if (this.resources > 0) {
       this.resources--
-      return Promise.resolve()
+    } else {
+      await new Promise<void>((resolve, reject) => {
+        const acquire = () => {
+          signal?.removeEventListener('abort', abort)
+          resolve()
+        }
+        const abort = () => {
+          this.queue.delete(acquire)
+          reject(signal?.reason)
+        }
+
+        this.queue.add(acquire)
+        signal?.addEventListener('abort', abort, { once: true })
+      })
     }
 
-    return new Promise((resolve, reject) => {
-      signal?.throwIfAborted()
+    let released = false
 
-      const acquire = () => {
-        signal?.removeEventListener('abort', abort)
-        resolve()
+    return () => {
+      if (!released) {
+        released = true
+        this.release()
       }
-      const abort = () => {
-        this.queue.delete(acquire)
-        reject(signal?.reason)
-      }
-
-      this.queue.add(acquire)
-      signal?.addEventListener('abort', abort, { once: true })
-    })
+    }
   }
 
-  release(): void {
+  private release(): void {
     window.setTimeout(() => {
       const nextJob = this.queue.values().next().value
       if (nextJob) {
