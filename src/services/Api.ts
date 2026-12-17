@@ -63,31 +63,39 @@ export class Api implements IApi.Api {
       ? API_MESSENGER_RATE_LIMIT
       : API_DEFAULT_RATE_LIMIT
 
-    while (true) {
-      const fullParams: IApi.MethodParams<Method> = {
-        access_token: fetchOptions.messengerToken ? viewer?.messengerToken : viewer?.accessToken,
-        v: IApi.VERSION,
-        lang,
-        ...params
-      }
-      const anonymToken = 'anonymous_token' in params && typeof params.anonymous_token === 'string'
-        ? params.anonymous_token
-        : undefined
-      const semaphore = this.getSemaphore(
-        anonymToken || fullParams.access_token,
-        rateLimit.capacity,
-        rateLimit.window
-      )
+    try {
+      while (true) {
+        const fullParams: IApi.MethodParams<Method> = {
+          access_token: fetchOptions.messengerToken ? viewer?.messengerToken : viewer?.accessToken,
+          v: IApi.VERSION,
+          lang,
+          ...params
+        }
+        const anonymToken = 'anonymous_token' in params && typeof params.anonymous_token === 'string'
+          ? params.anonymous_token
+          : undefined
+        const semaphore = this.getSemaphore(
+          anonymToken || fullParams.access_token,
+          rateLimit.capacity,
+          rateLimit.window
+        )
 
-      const release = await semaphore.lock(fetchOptions.signal)
+        const release = await semaphore.lock(fetchOptions.signal)
 
-      try {
-        return await this.doFetch(method, fullParams, fetchOptions)
-      } catch (err) {
-        await this.handleErrors(err, params, fetchOptions, retryState, release)
-      } finally {
-        release()
+        try {
+          return await this.doFetch(method, fullParams, fetchOptions)
+        } catch (err) {
+          await this.handleErrors(err, params, fetchOptions, retryState, release)
+        } finally {
+          release()
+        }
       }
+    } catch (error) {
+      if (fetchOptions.signal?.aborted && !(error instanceof IApi.AbortError)) {
+        throw new IApi.AbortError(fetchOptions.signal.reason)
+      }
+
+      throw error
     }
   }
 
