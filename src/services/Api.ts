@@ -87,7 +87,7 @@ export class Api implements IApi.Api {
           // https://aws.amazon.com/ru/blogs/architecture/exponential-backoff-and-jitter
           const exponentialBackoff = API_MIN_RETRY_DELAY * (2 ** Math.min(takenAttempts - 1, 5))
           const equalJitterBackoff = (exponentialBackoff / 2) + random(0, exponentialBackoff / 2)
-          await sleep(equalJitterBackoff)
+          await sleep(equalJitterBackoff, fetchOptions.signal)
         }
       }
     }
@@ -240,7 +240,7 @@ export class Api implements IApi.Api {
 
       // Слишком много запросов в секунду
       case 6: {
-        await sleep(API_RATE_LIMIT_WINDOW)
+        await sleep(API_RATE_LIMIT_WINDOW, fetchOptions.signal)
         return { resetAttempts: true, needSkipBackoff: true }
       }
 
