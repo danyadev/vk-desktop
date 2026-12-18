@@ -39,7 +39,7 @@ export const AttachMedia = defineComponent<Props>((props) => {
     const style = {
       width: `${preferredWidth}px`,
       aspectRatio: width / height,
-      flexGrow: width / height
+      flexGrow: preferredWidth
     }
 
     switch (media.kind) {
