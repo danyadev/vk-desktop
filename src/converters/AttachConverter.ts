@@ -199,13 +199,22 @@ function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
     return
   }
 
-  const images = apiVideo.image?.map((image) => ({
+  const { restriction } = apiVideo
+  const canShowPreview =
+    !restriction ||
+    restriction.can_preview === 1 ||
+    restriction.blur === 1
+
+  const images = (canShowPreview ? apiVideo.image ?? [] : []).map((image) => ({
     url: image.url,
     width: image.width,
     height: image.height,
     isPadded: image.with_padding === 1
-  })) ?? []
-  const firstFrames = fromApiImageList(apiVideo.first_frame ?? [])
+  }))
+
+  const firstFrames = canShowPreview
+    ? fromApiImageList(apiVideo.first_frame ?? [])
+    : undefined
 
   const dimensions =
     Attach.largestImage(images.filter((image) => !image.isPadded)) ??
@@ -220,13 +229,24 @@ function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
     id: apiVideo.id,
     ownerId: Peer.resolveOwnerId(apiVideo.owner_id),
     accessKey: apiVideo.access_key,
-    title: apiVideo.title ?? '',
+    title: apiVideo.title ?? restriction?.title ?? '',
     duration: apiVideo.duration ?? 0,
     cover: isNonEmptyArray(images) ? images : undefined,
     firstFrames,
     width: dimensions?.width ?? 640,
     height: dimensions?.height ?? 360,
-    playerUrl: apiVideo.player
+    playerUrl: apiVideo.player,
+    restriction: restriction && {
+      title: restriction.title,
+      text: restriction.text,
+      canPlay: restriction.can_play === 1,
+      canPreview: restriction.can_preview === 1,
+      blur: restriction.blur === 1,
+      iconName: restriction.icon_name,
+      playButtonTitle: restriction.button?.action === 'play'
+        ? restriction.button.title
+        : undefined
+    }
   }
 }
 

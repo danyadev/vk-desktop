@@ -1,3 +1,5 @@
+import { MediaRestriction } from 'services/contracts/api/objects/MediaRestriction'
+
 export type VideoVideo = {
   type?: 'interactive' | 'video' | 'music_video' | 'movie' | 'live' | 'short_video' | 'story' | 'video_message'
   id?: number
@@ -10,6 +12,7 @@ export type VideoVideo = {
   image?: VideoVideoImage[]
   first_frame?: VideoVideoImage[]
   player?: string
+  restriction?: MediaRestriction
 }
 
 export type VideoVideoFull = VideoVideo & {

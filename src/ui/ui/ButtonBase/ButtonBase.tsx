@@ -5,6 +5,7 @@ import './ButtonBase.css'
 
 type InheritedProps = ButtonHTMLAttributes | AnchorHTMLAttributes
 export type ButtonBaseProps = InheritedProps & {
+  Component?: 'button' | 'a' | 'div' | 'span'
   focusStyle?: 'inside' | 'outside' | 'none'
 }
 
@@ -13,17 +14,14 @@ export const ButtonBase = defineComponent<ButtonBaseProps>((props, { slots, attr
 
   return () => {
     const restProps = attrs as InheritedProps
-    const Component = 'href' in restProps ? 'a' : 'button'
-    const componentRelatedProps = Component === 'button'
-      ? { type: 'button' } as const
-      : { target: '_blank' } as const
-    const disableFocusProps = 'disabled' in restProps && restProps.disabled && { tabindex: -1 }
+    const Component = props.Component ?? ('href' in restProps ? 'a' : 'button')
 
     return (
       <Component
         class="ButtonBase"
-        {...componentRelatedProps}
-        {...disableFocusProps}
+        type={Component === 'button' ? 'button' : undefined}
+        target={Component === 'a' ? '_blank' : undefined}
+        tabindex={'disabled' in restProps && restProps.disabled ? -1 : undefined}
         onBlur={onBlur}
         onFocus={onFocus}
       >
@@ -35,5 +33,5 @@ export const ButtonBase = defineComponent<ButtonBaseProps>((props, { slots, attr
     )
   }
 }, {
-  props: ['focusStyle']
+  props: ['Component', 'focusStyle']
 })

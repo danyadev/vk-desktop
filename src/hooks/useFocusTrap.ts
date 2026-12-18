@@ -54,7 +54,7 @@ export function useFocusTrap(
     activeTraps.splice(index, 1)
 
     if (shouldRestoreFocus && initialFocusedElement instanceof HTMLElement) {
-      initialFocusedElement.focus()
+      initialFocusedElement.focus({ preventScroll: true })
     }
   }
 

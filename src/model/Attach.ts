@@ -46,6 +46,15 @@ export type Video = {
   width: number
   height: number
   playerUrl?: string
+  restriction?: {
+    title: string
+    text?: string
+    canPlay: boolean
+    canPreview: boolean
+    blur: boolean
+    iconName?: string
+    playButtonTitle?: string
+  }
 }
 
 export type Gif = {

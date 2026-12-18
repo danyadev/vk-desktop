@@ -4,20 +4,12 @@ import { useGlobalModal, usePixelDensity } from 'hooks'
 import { NonEmptyArray } from 'misc/utils'
 import { AttachGif } from './AttachGif'
 import { generateMediaLayout, MediaLayoutItem } from './generateMediaLayout'
+import { AttachVideo } from 'ui/messenger/attaches/AttachMedia/AttachVideo'
 import { Image } from 'ui/ui/Image/Image'
-import { Icon24Play } from 'assets/icons'
 import './AttachMedia.css'
 
 type Props = {
   media: NonEmptyArray<Attach.Media>
-}
-
-const formatDuration = (seconds: number) => {
-  const minutes = Math.floor(seconds / 60)
-  const remaining = String(seconds % 60).padStart(2, '0')
-  return minutes >= 60
-    ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${remaining}`
-    : `${minutes}:${remaining}`
 }
 
 export const AttachMedia = defineComponent<Props>((props) => {
@@ -63,28 +55,16 @@ export const AttachMedia = defineComponent<Props>((props) => {
 
       case 'Video':
         return (
-          <a
+          <AttachVideo
             key={Attach.id(media)}
-            class="AttachMedia__item AttachMedia__video"
+            video={media}
+            width={width}
+            height={height}
+            poster={image?.url}
+            previewSrc={preview?.url}
+            isOnlyMedia={props.media.length === 1}
             style={style}
-            href={media.playerUrl ?? `https://vk.com/video${media.ownerId}_${media.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {image && (
-              <Image
-                class="AttachMedia__image"
-                src={image.url}
-                previewSrc={preview?.url}
-                width={width}
-                height={height}
-              />
-            )}
-            <span class="AttachMedia__play"><Icon24Play /></span>
-            {media.duration > 0 && (
-              <span class="AttachMedia__meta">{formatDuration(media.duration)}</span>
-            )}
-          </a>
+          />
         )
 
       case 'Gif':

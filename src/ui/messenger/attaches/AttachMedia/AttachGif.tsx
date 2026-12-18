@@ -63,7 +63,9 @@ export const AttachGif = defineComponent<Props>((props) => {
     return (
       <div
         ref={ref}
-        class="AttachMedia__item AttachMedia__gif"
+        class={['AttachMedia__item AttachMedia__gif', {
+          'AttachMedia__gif--playing': isPlaying.value
+        }]}
         style={{ aspectRatio: props.width / props.height }}
         onClick={() => (isPlaying.value = !isPlaying.value)}
       >
@@ -90,11 +92,12 @@ export const AttachGif = defineComponent<Props>((props) => {
           />
         )}
 
-        {!isPlaying.value && (
-          <span class="AttachMedia__play"><Icon24Play /></span>
-        )}
+        {!isPlaying.value && <span class="AttachMedia__play"><Icon24Play /></span>}
         <span class="AttachMedia__meta">
-          GIF{props.isOnlyMedia && ` · ${formatFileSize(gif.size, lang.getLocale())}`}
+          {[
+            lang.usePlural('me_message_attach_gif', 1),
+            formatFileSize(gif.size, lang.getLocale())
+          ].join(' · ')}
         </span>
 
         {props.isOnlyMedia && gif.ownerId !== viewer.id && (
@@ -125,5 +128,5 @@ function formatFileSize(size: number, locale: string) {
     style: 'unit',
     unit,
     maximumFractionDigits: 1
-  }).format(value)
+  }).format(value).toLocaleUpperCase(locale)
 }
