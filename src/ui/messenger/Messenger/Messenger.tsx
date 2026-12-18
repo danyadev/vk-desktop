@@ -1,9 +1,9 @@
-import { computed, defineComponent, onMounted, shallowRef } from 'vue'
+import { defineComponent, onMounted, shallowRef } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useServices } from 'services'
 import * as IEngine from 'services/contracts/IEngine'
 import { loadInitialData } from 'actions'
-import { useKeyboardZones, useModal } from 'hooks'
+import { useColumnsLayout, useKeyboardZones, useModal } from 'hooks'
 import { ConvoListPane } from 'ui/messenger/ConvoListPane/ConvoListPane'
 import { Modal } from 'ui/modals/parts'
 import { Button } from 'ui/ui/Button/Button'
@@ -43,8 +43,8 @@ export const Messenger = defineComponent(() => {
       case IEngine.FailReason.RETRIEVE_KEY_ERROR:
         engineFailReason.value = lang.use('engineFailModal_description_retrieve_key')
         break
-      case IEngine.FailReason.RESYNC_ERROR:
-        engineFailReason.value = lang.use('engineFailModal_description_resync')
+      case IEngine.FailReason.SYNC_ERROR:
+        engineFailReason.value = lang.use('engineFailModal_description_sync')
         break
       case IEngine.FailReason.INVALIDATE_CACHE:
         engineFailReason.value = lang.use('engineFailModal_description_invalidate_cache')
@@ -106,28 +106,3 @@ export const Messenger = defineComponent(() => {
     </div>
   )
 })
-
-function useColumnsLayout() {
-  const oneColumnQuery = window.matchMedia('(width < 500px)')
-  const compactTwoColumnQuery = window.matchMedia('(width <= 700px)')
-
-  const isOneColumn = shallowRef(oneColumnQuery.matches)
-  const isCompactTwoColumn = shallowRef(compactTwoColumnQuery.matches)
-
-  oneColumnQuery.addEventListener('change', ({ matches }) => {
-    isOneColumn.value = matches
-  })
-  compactTwoColumnQuery.addEventListener('change', ({ matches }) => {
-    isCompactTwoColumn.value = matches
-  })
-
-  return computed(() => {
-    if (isOneColumn.value) {
-      return 'single'
-    }
-    if (isCompactTwoColumn.value) {
-      return 'compact'
-    }
-    return 'dual'
-  })
-}

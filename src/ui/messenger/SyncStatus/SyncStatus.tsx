@@ -1,6 +1,7 @@
 import { defineComponent, Transition } from 'vue'
 import { useServices } from 'services'
 import { useConvosStore } from 'store/convos'
+import { ButtonText } from 'ui/ui/ButtonText/ButtonText'
 import './SyncStatus.css'
 
 type Props = {
@@ -9,17 +10,45 @@ type Props = {
 }
 
 export const SyncStatus = defineComponent<Props>((props) => {
-  const { lang } = useServices()
+  const { lang, engine } = useServices()
   const { connection } = useConvosStore()
+
+  const onClick = () => {
+    if (connection.status === 'syncFailed') {
+      engine.retry()
+    } else if (connection.status === 'disconnected') {
+      location.reload()
+    }
+  }
 
   return () => (
     <Transition name="SyncStatus">
-      {connection.status === 'syncing' && (
+      {(
+        connection.status === 'syncing' ||
+        connection.status === 'syncFailed' ||
+        connection.status === 'disconnected'
+      ) && (
         <div
-          class={['SyncStatus', props.edge === 'bottom' && 'SyncStatus--bottom']}
+          class={[
+            'SyncStatus',
+            props.edge === 'bottom' && 'SyncStatus--bottom',
+            connection.status !== 'syncing' && 'SyncStatus--failed'
+          ]}
           hidden={props.show === false}
         >
-          {lang.use('me_syncing')}
+          {connection.status !== 'syncing' ? (
+            <>
+              {connection.status === 'syncFailed'
+                ? lang.use('me_sync_failed')
+                : lang.use('me_sync_disconnected')}
+              {' '}
+              <ButtonText onClick={onClick}>
+                {connection.status === 'syncFailed'
+                  ? lang.use('retry_loading')
+                  : lang.use('me_sync_reload_app')}
+              </ButtonText>
+            </>
+          ) : lang.use('me_syncing')}
         </div>
       )}
     </Transition>

@@ -3,18 +3,21 @@ import * as IApi from 'services/contracts/IApi'
 import { useSettingsStore } from 'store/settings'
 import { useViewerStore } from 'store/viewer'
 import { useGlobalModal } from 'hooks'
-import { isNonEmptyArray, random, sleep, toUrlParams } from 'misc/utils'
+import { getMapValueOrCompute, isNonEmptyArray, random, sleep, toUrlParams } from 'misc/utils'
 import { appUserAgent } from 'misc/constants'
 import { Semaphore } from 'misc/Semaphore'
 
 const API_DEFAULT_FETCH_TIMEOUT = 20000
 const API_MIN_RETRY_DELAY = 500
-const API_RATE_LIMIT_WINDOW = 1000
+
+const API_DEFAULT_RATE_LIMIT = { capacity: 3, window: 1000 }
+const API_MESSENGER_RATE_LIMIT = { capacity: 9, window: 2000 }
 
 const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
   'messages.getConversations',
   'messages.getDiffContent',
   'messages.getDiff',
+  'messages.getLongPollServer',
   'account.setSilenceMode',
   'account.ban',
   'account.unban',
@@ -28,10 +31,15 @@ const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
   'messages.recogniseAudioMessage'
 ]
 
+type RetryState = {
+  attempts: number
+  rateLimitAttempts: number
+}
+
 export class Api implements IApi.Api {
-  // TODO: сделать Map<AccessToken, Semaphore>
-  private semaphore = new Semaphore(3, API_RATE_LIMIT_WINDOW)
+  private semaphores = new Map<string | undefined, Semaphore>()
   private globalErrorHandler?: Promise<unknown>
+  private messengerTokenRefresh?: Promise<void>
 
   constructor(private refreshMessengerToken: (exchangeToken: string) => Promise<string>) {}
 
@@ -40,55 +48,62 @@ export class Api implements IApi.Api {
     params: IApi.MethodParams<Method>,
     fetchOptions: IApi.FetchOptions = {}
   ): Promise<Methods[Method]['response']> {
-    const { retries = 0 } = fetchOptions
-    let takenAttempts = 0
+    const { lang } = useSettingsStore()
+    const { viewer } = useViewerStore()
 
-    fetchOptions.messengerToken ??= METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN.includes(method)
+    const retryState: RetryState = {
+      attempts: 0,
+      rateLimitAttempts: 0
+    }
 
-    while (true) {
-      takenAttempts++
+    if (!params.access_token) {
+      fetchOptions.messengerToken ??= METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN.includes(method)
+    }
 
-      try {
-        return await this.doFetch(method, params, fetchOptions)
-      } catch (err) {
-        let skipBackoff = false
+    const rateLimit = fetchOptions.messengerToken
+      ? API_MESSENGER_RATE_LIMIT
+      : API_DEFAULT_RATE_LIMIT
 
-        switch (true) {
-          case err instanceof IApi.FetchError:
-            // Никак дополнительно не обрабатываем ошибку сети
-            break
-
-          case err instanceof IApi.MethodError:
-          case err instanceof IApi.ExecuteError: {
-            const {
-              resetAttempts,
-              needSkipBackoff
-            } = await this.handleErrors(err, params, fetchOptions)
-
-            if (resetAttempts) {
-              takenAttempts = 0
-            }
-            if (needSkipBackoff) {
-              skipBackoff = true
-            }
-            break
-          }
-
-          default:
-            throw err
+    try {
+      while (true) {
+        const fullParams: IApi.MethodParams<Method> = {
+          access_token: fetchOptions.messengerToken ? viewer?.messengerToken : viewer?.accessToken,
+          v: IApi.VERSION,
+          lang,
+          ...params
         }
+        const anonymToken = 'anonymous_token' in params && typeof params.anonymous_token === 'string'
+          ? params.anonymous_token
+          : undefined
+        const semaphore = this.getSemaphore(
+          anonymToken || fullParams.access_token,
+          rateLimit.capacity,
+          rateLimit.window
+        )
 
-        if (takenAttempts === retries + 1) {
-          throw err
-        }
+        const release = await semaphore.lock(fetchOptions.signal)
 
-        if (!skipBackoff) {
-          // https://aws.amazon.com/ru/blogs/architecture/exponential-backoff-and-jitter
-          const exponentialBackoff = API_MIN_RETRY_DELAY * (2 ** Math.min(takenAttempts - 1, 5))
-          const equalJitterBackoff = (exponentialBackoff / 2) + random(0, exponentialBackoff / 2)
-          await sleep(equalJitterBackoff)
+        try {
+          return await this.doFetch(method, fullParams, fetchOptions)
+        } catch (err) {
+          await this.handleErrors(
+            err,
+            params,
+            fetchOptions,
+            fullParams.access_token,
+            retryState,
+            release
+          )
+        } finally {
+          release()
         }
       }
+    } catch (error) {
+      if (fetchOptions.signal?.aborted && !(error instanceof IApi.AbortError)) {
+        throw new IApi.AbortError(fetchOptions.signal.reason)
+      }
+
+      throw error
     }
   }
 
@@ -190,20 +205,47 @@ export class Api implements IApi.Api {
   }
 
   private async handleErrors<Method extends keyof Methods>(
-    apiError: IApi.MethodError | IApi.ExecuteError,
+    err: unknown,
     params: IApi.MethodParams<Method>,
-    fetchOptions: IApi.FetchOptions
-  ): Promise<{ resetAttempts: boolean, needSkipBackoff: boolean }> {
+    fetchOptions: IApi.FetchOptions,
+    accessToken: string | undefined,
+    retryState: RetryState,
+    release: () => void
+  ): Promise<void> {
+    if (err instanceof IApi.FetchError) {
+      release()
+
+      if (retryState.attempts >= (fetchOptions.retries ?? 0)) {
+        throw err
+      }
+
+      retryState.rateLimitAttempts = 0
+
+      await sleep(this.getRetryDelay(retryState.attempts++), fetchOptions.signal)
+      return
+    }
+
+    if (!(err instanceof IApi.MethodError || err instanceof IApi.ExecuteError)) {
+      throw err
+    }
+
+    const error = err instanceof IApi.MethodError ? err.apiError : err.errors[0]
+
+    retryState.attempts = 0
+
+    if (this.globalErrorHandler || error.error_code !== 6) {
+      release()
+      retryState.rateLimitAttempts = 0
+    }
+
     if (this.globalErrorHandler) {
       try {
         await this.globalErrorHandler
-        return { resetAttempts: true, needSkipBackoff: true }
+        return
       } catch {
-        throw apiError
+        throw err
       }
     }
-
-    const error = apiError instanceof IApi.MethodError ? apiError.apiError : apiError.errors[0]
 
     switch (error.error_code) {
       // TODO: 9 (Слишком много однотипных действий)
@@ -214,33 +256,43 @@ export class Api implements IApi.Api {
       // Сессия завершена или токен истек
       case 5: {
         const { viewer, logout } = useViewerStore()
-        if (!viewer || params.access_token) {
-          throw apiError
+        if (!viewer || 'access_token' in params) {
+          throw err
         }
 
         if (!fetchOptions.messengerToken) {
           logout()
-          throw apiError
+          throw err
         }
 
-        const refreshTokenPromise = this.refreshMessengerToken(viewer.messengerExchangeToken)
-        this.globalErrorHandler = refreshTokenPromise
+        if (accessToken !== viewer.messengerToken) {
+          return
+        }
+
+        this.messengerTokenRefresh ??= this.refreshMessengerToken(viewer.messengerExchangeToken)
+          .then((token) => {
+            viewer.messengerToken = token
+          })
+          .catch((error: unknown) => {
+            logout()
+            throw error
+          })
+          .finally(() => {
+            this.messengerTokenRefresh = undefined
+          })
 
         try {
-          viewer.messengerToken = await refreshTokenPromise
-          return { resetAttempts: true, needSkipBackoff: true }
+          await this.messengerTokenRefresh
+          return
         } catch {
-          logout()
-          throw apiError
-        } finally {
-          this.globalErrorHandler = undefined
+          throw err
         }
       }
 
       // Слишком много запросов в секунду
       case 6: {
-        await sleep(API_RATE_LIMIT_WINDOW)
-        return { resetAttempts: true, needSkipBackoff: true }
+        await sleep(this.getRetryDelay(retryState.rateLimitAttempts++), fetchOptions.signal)
+        return
       }
 
       // Капча
@@ -271,7 +323,7 @@ export class Api implements IApi.Api {
             if (isResponded) {
               resolve()
             } else {
-              reject(apiError)
+              reject(err)
             }
           })
         })
@@ -280,27 +332,22 @@ export class Api implements IApi.Api {
         this.globalErrorHandler = undefined
 
         if (!isResponded) {
-          throw apiError
+          throw err
         }
 
-        return { resetAttempts: true, needSkipBackoff: true }
+        return
       }
 
       default:
-        throw apiError
+        throw err
     }
   }
 
   private async doFetch<Method extends keyof Methods>(
     method: Method,
-    params: IApi.MethodParams<Method> = {},
-    fetchOptions: IApi.FetchOptions = {}
+    fullParams: IApi.MethodParams<Method>,
+    fetchOptions: IApi.FetchOptions
   ): Promise<Methods[Method]['response']> {
-    await this.semaphore.lock()
-
-    const { lang } = useSettingsStore()
-    const { viewer } = useViewerStore()
-
     const abortController = new AbortController()
     const abortTimeoutId = window.setTimeout(
       () => abortController.abort('timeout'),
@@ -312,13 +359,6 @@ export class Api implements IApi.Api {
 
     try {
       fetchOptions.signal?.throwIfAborted()
-
-      const fullParams: IApi.MethodParams<Method> = {
-        access_token: fetchOptions.messengerToken ? viewer?.messengerToken : viewer?.accessToken,
-        v: IApi.VERSION,
-        lang,
-        ...params
-      }
 
       const response = await fetch(`https://api.vk.com/method/${method}`, {
         method: 'POST',
@@ -363,7 +403,16 @@ export class Api implements IApi.Api {
     } finally {
       fetchOptions.signal?.removeEventListener('abort', abortBySignal)
       window.clearTimeout(abortTimeoutId)
-      this.semaphore.release()
     }
+  }
+
+  private getSemaphore(token: string | undefined, capacity: number, window: number): Semaphore {
+    return getMapValueOrCompute(this.semaphores, token, () => new Semaphore(capacity, window))
+  }
+
+  private getRetryDelay(attempt: number): number {
+    // https://aws.amazon.com/ru/blogs/architecture/exponential-backoff-and-jitter
+    const exponentialBackoff = API_MIN_RETRY_DELAY * (2 ** Math.min(attempt, 5))
+    return (exponentialBackoff / 2) + random(0, exponentialBackoff / 2)
   }
 }

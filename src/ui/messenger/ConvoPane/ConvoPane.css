@@ -1,3 +1,9 @@
+.ConvoPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .ConvoPane__loadError,
 .ConvoPane__spinner {
   display: flex;

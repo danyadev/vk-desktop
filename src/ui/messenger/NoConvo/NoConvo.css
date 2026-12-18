@@ -1,9 +1,14 @@
 .NoConvo {
   display: flex;
   flex-direction: column;
+  height: 100%;
+}
+
+.NoConvo__content {
+  display: flex;
+  flex: 1;
   justify-content: center;
   align-items: center;
   text-align: center;
-  height: 100%;
   color: var(--vkui--color_text_secondary);
 }

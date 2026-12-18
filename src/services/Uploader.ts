@@ -26,6 +26,9 @@ export class Uploader {
       onProgress,
       signal
     )
+    if (!uploadResponse.photo) {
+      throw new Error('photo upload failed')
+    }
 
     const [photo] = await this.api.fetch('photos.saveMessagesPhoto', uploadResponse, { signal })
     if (!photo) {

@@ -38,6 +38,10 @@
   bottom: 0;
 }
 
+.SyncStatus--failed::after {
+  display: none;
+}
+
 .SyncStatus-enter-active,
 .SyncStatus-leave-active {
   transition: height var(--mediumTransition) ease, opacity var(--mediumTransition) ease;

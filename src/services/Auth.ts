@@ -120,6 +120,7 @@ export class Auth {
 
   async getMessengerAnonymToken(abortSignal?: AbortSignal) {
     const { token } = await this.api.fetch('auth.getAnonymToken', {
+      access_token: undefined,
       client_id: Auth.MESSENGER_APP_ID,
       client_secret: Auth.MESSENGER_APP_SECRET
     }, { signal: abortSignal })
@@ -154,7 +155,7 @@ export class Auth {
   async getExchangeToken(accessToken: string, userId: number) {
     const response = await this.api.fetch('auth.getExchangeToken', {
       access_token: accessToken
-    })
+    }, { messengerToken: true })
 
     return response.users_exchange_tokens
       .find((item) => item.user_id === userId)
@@ -222,12 +223,12 @@ export class Auth {
       access_token: messengerToken,
       auth_code: authCode,
       action: 0
-    })
+    }, { messengerToken: true })
     await this.api.fetch('auth.processAuthCode', {
       access_token: messengerToken,
       auth_code: authCode,
       action: 1
-    })
+    }, { messengerToken: true })
 
     const checkResult = await this.api.fetch('auth.checkAuthCode', {
       anonymous_token: anonymToken,

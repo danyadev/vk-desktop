@@ -63,7 +63,7 @@ type Convos = {
   convos: Map<Peer.Id, Convo.Convo>
   lists: Lists.Lists
   connection: {
-    status: 'init' | 'initFailed' | 'connected' | 'syncing'
+    status: 'init' | 'initFailed' | 'connected' | 'syncing' | 'syncFailed' | 'disconnected'
   }
   convoSessions: Map<Peer.Id, ConvoSession>
   /** These listeners are called synchronously after updating the state, before rendering begins */

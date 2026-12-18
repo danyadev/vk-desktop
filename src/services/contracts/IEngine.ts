@@ -6,7 +6,7 @@ export const VERSION = 21
 
 export enum FailReason {
   RETRIEVE_KEY_ERROR,
-  RESYNC_ERROR,
+  SYNC_ERROR,
   INVALIDATE_CACHE,
   OTHER
 }
