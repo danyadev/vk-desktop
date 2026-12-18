@@ -39,6 +39,7 @@ type RetryState = {
 export class Api implements IApi.Api {
   private semaphores = new Map<string | undefined, Semaphore>()
   private globalErrorHandler?: Promise<unknown>
+  private messengerTokenRefresh?: Promise<void>
 
   constructor(private refreshMessengerToken: (exchangeToken: string) => Promise<string>) {}
 
@@ -256,17 +257,23 @@ export class Api implements IApi.Api {
           throw err
         }
 
-        const refreshTokenPromise = this.refreshMessengerToken(viewer.messengerExchangeToken)
-        this.globalErrorHandler = refreshTokenPromise
+        this.messengerTokenRefresh ??= this.refreshMessengerToken(viewer.messengerExchangeToken)
+          .then((token) => {
+            viewer.messengerToken = token
+          })
+          .catch((error: unknown) => {
+            logout()
+            throw error
+          })
+          .finally(() => {
+            this.messengerTokenRefresh = undefined
+          })
 
         try {
-          viewer.messengerToken = await refreshTokenPromise
+          await this.messengerTokenRefresh
           return
         } catch {
-          logout()
           throw err
-        } finally {
-          this.globalErrorHandler = undefined
         }
       }
 
