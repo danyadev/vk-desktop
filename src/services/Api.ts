@@ -86,7 +86,14 @@ export class Api implements IApi.Api {
         try {
           return await this.doFetch(method, fullParams, fetchOptions)
         } catch (err) {
-          await this.handleErrors(err, params, fetchOptions, retryState, release)
+          await this.handleErrors(
+            err,
+            params,
+            fetchOptions,
+            fullParams.access_token,
+            retryState,
+            release
+          )
         } finally {
           release()
         }
@@ -201,6 +208,7 @@ export class Api implements IApi.Api {
     err: unknown,
     params: IApi.MethodParams<Method>,
     fetchOptions: IApi.FetchOptions,
+    accessToken: string | undefined,
     retryState: RetryState,
     release: () => void
   ): Promise<void> {
@@ -248,13 +256,17 @@ export class Api implements IApi.Api {
       // Сессия завершена или токен истек
       case 5: {
         const { viewer, logout } = useViewerStore()
-        if (!viewer || params.access_token) {
+        if (!viewer || 'access_token' in params) {
           throw err
         }
 
         if (!fetchOptions.messengerToken) {
           logout()
           throw err
+        }
+
+        if (accessToken !== viewer.messengerToken) {
+          return
         }
 
         this.messengerTokenRefresh ??= this.refreshMessengerToken(viewer.messengerExchangeToken)
