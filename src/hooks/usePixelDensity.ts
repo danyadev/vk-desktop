@@ -2,12 +2,17 @@ import { shallowRef } from 'vue'
 import { createSingletonHook } from 'misc/utils'
 
 export const usePixelDensity = createSingletonHook(() => {
-  const mediaQuery = window.matchMedia('(min-resolution: 1.25dppx)')
-  const isDense = shallowRef(mediaQuery.matches)
+  const pixelDensity = shallowRef(window.devicePixelRatio)
 
-  mediaQuery.addEventListener('change', ({ matches }) => {
-    isDense.value = matches
-  })
+  const observe = () => {
+    const mediaQuery = window.matchMedia(`(resolution: ${pixelDensity.value}dppx)`)
 
-  return isDense
+    mediaQuery.addEventListener('change', () => {
+      pixelDensity.value = window.devicePixelRatio
+      observe()
+    }, { once: true })
+  }
+
+  observe()
+  return pixelDensity
 })

@@ -21,8 +21,8 @@ const formatDuration = (seconds: number) => {
 }
 
 export const AttachMedia = defineComponent<Props>((props) => {
-  const isDense = usePixelDensity()
-  const layout = computed(() => generateMediaLayout(props.media, isDense.value ? 2 : 1))
+  const pixelDensity = usePixelDensity()
+  const layout = computed(() => generateMediaLayout(props.media, pixelDensity.value))
   const { photoViewerModal } = useGlobalModal()
 
   const renderItem = ({

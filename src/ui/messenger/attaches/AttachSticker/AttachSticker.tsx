@@ -8,21 +8,15 @@ type Props = {
 }
 
 export const AttachSticker = defineComponent<Props>((props) => {
-  const isDense = usePixelDensity()
+  const pixelDensity = usePixelDensity()
   const url = computed(() => {
-    const width = isDense.value ? 256 : 128
+    const image = Attach.selectImage(
+      props.sticker.imagesWithBackground ?? [],
+      128 * pixelDensity.value
+    )
 
-    if (props.sticker.imagesWithBackground) {
-      const image =
-        props.sticker.imagesWithBackground.find((image) => image.width >= width) ??
-        props.sticker.imagesWithBackground.at(-1)
-
-      if (image) {
-        return image.url
-      }
-    }
-
-    return `https://vk.com/sticker/1-${props.sticker.id}-${width}b`
+    const fallbackWidth = pixelDensity.value > 1 ? 256 : 128
+    return image?.url ?? `https://vk.com/sticker/1-${props.sticker.id}-${fallbackWidth}b`
   })
 
   return () => (

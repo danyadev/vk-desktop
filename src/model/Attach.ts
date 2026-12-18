@@ -259,17 +259,18 @@ export function preview(attach: Attach, lang: ILang.Lang): string {
       case 'Photo':
       case 'Video':
       case 'Gif': {
-        const media = attach as NonEmptyArray<Media>
-        if (media.some((item) => item.kind !== firstAttach.kind)) {
-          return lang.usePlural('me_message_attach_media', media.length)
+        if (attach.some((item) => item.kind !== firstAttach.kind)) {
+          return lang.usePlural('me_message_attach_media', attach.length)
         }
 
         const lowerCaseName = firstAttach.kind.toLowerCase() as Lowercase<typeof firstAttach.kind>
-        return lang.usePlural(`me_message_attach_${lowerCaseName}`, media.length)
+        return lang.usePlural(`me_message_attach_${lowerCaseName}`, attach.length)
       }
 
-      case 'Link':
-        return lang.usePlural('me_message_attach_link', attach.length)
+      case 'Link': {
+        const lowerCaseName = firstAttach.kind.toLowerCase() as Lowercase<typeof firstAttach.kind>
+        return lang.usePlural(`me_message_attach_${lowerCaseName}`, attach.length)
+      }
 
       case 'Unknown':
         return previewUnknown(attach as NonEmptyArray<Unknown>, lang)
@@ -487,17 +488,25 @@ export const DOC_PROPORTIONAL_SIZES: DocImageSize[] = [
   'd'
 ]
 
+type ImageTargetSize =
+  | number
+  | { width: number, height?: number }
+  | { width?: number, height: number }
+
 export function selectImage(
   images: Image[],
-  size: { width: number, height?: number } | { width?: number, height: number },
+  size: ImageTargetSize,
   fit: 'contain' | 'cover' = 'contain'
 ): Image | undefined {
+  const { width = 0, height = 0 } = typeof size === 'number'
+    ? { width: size, height: size }
+    : size
   const candidates = images
     .filter((image) => image.width > 0 && image.height > 0)
     .map((image) => {
-      const widthScale = (size.width ?? 0) / image.width
-      const heightScale = (size.height ?? 0) / image.height
-      const scale = fit === 'contain' && size.width && size.height
+      const widthScale = width / image.width
+      const heightScale = height / image.height
+      const scale = fit === 'contain' && width && height
         ? Math.min(widthScale, heightScale)
         : Math.max(widthScale, heightScale)
 
@@ -514,7 +523,7 @@ export function selectImage(
 
 export function selectMediaImage(
   media: Media,
-  size: { width: number, height?: number } | { width?: number, height: number },
+  size: ImageTargetSize,
   fit: 'contain' | 'cover' = 'contain'
 ): Image | undefined {
   const groups = mediaImageGroups(media)

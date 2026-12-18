@@ -42,7 +42,7 @@ export const SyncStatus = defineComponent<Props>((props) => {
                 ? lang.use('me_sync_failed')
                 : lang.use('me_sync_disconnected')}
               {' '}
-              <ButtonText onClick={onClick}>
+              <ButtonText onClick={onClick} underlineOnFocus>
                 {connection.status === 'syncFailed'
                   ? lang.use('retry_loading')
                   : lang.use('me_sync_reload_app')}

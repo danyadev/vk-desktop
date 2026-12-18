@@ -18,7 +18,7 @@ export type MediaLayoutItem = LayoutItem & {
 
 export function generateMediaLayout(
   media: Attach.Media[],
-  pixelRatio: number
+  pixelDensity: number
 ): MediaLayoutItem[][] {
   const layoutItems = media.map<LayoutItem>((item) => {
     const dimensions = item.kind === 'Photo' ? item.image : item
@@ -45,7 +45,7 @@ export function generateMediaLayout(
 
     const preferredHeight = Math.min(
       MAX_ITEM_HEIGHT,
-      Math.max(...row.map((item) => item.height))
+      row.reduce((sum, item) => sum + item.width, 0) / totalRatio
     )
 
     return row.map((item) => {
@@ -55,8 +55,8 @@ export function generateMediaLayout(
         ...item,
         preferredWidth: preferredHeight * ratio,
         estimatedSize: {
-          width: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight * ratio) * pixelRatio),
-          height: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight) * pixelRatio)
+          width: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight * ratio) * pixelDensity),
+          height: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight) * pixelDensity)
         }
       }
     })

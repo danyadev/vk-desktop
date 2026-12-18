@@ -1,6 +1,7 @@
 import { defineComponent } from 'vue'
 import { useServices } from 'services'
 import * as Attach from 'model/Attach'
+import { usePixelDensity } from 'hooks'
 import { ComposerAttachCard } from './ComposerAttachCard'
 import { ComposerAttachPhoto } from './ComposerAttachPhoto'
 import { AttachPreview } from 'ui/messenger/ConvoComposer/useComposerAttaches'
@@ -24,6 +25,7 @@ type Props = {
 
 export const ComposerAttach = defineComponent<Props>((props) => {
   const { lang } = useServices()
+  const pixelDensity = usePixelDensity()
 
   const renderContent = () => {
     const { preview } = props
@@ -37,27 +39,14 @@ export const ComposerAttach = defineComponent<Props>((props) => {
         return <ComposerAttachPhoto photo={attach} />
 
       case 'Video':
-        return (
-          <ComposerAttachCard
-            image={Attach.selectMediaImage(attach, {
-              width: 32 * window.devicePixelRatio,
-              height: 32 * window.devicePixelRatio
-            }, 'cover')?.url}
-            icon={<Icon24Info />}
-            title={lang.usePlural('me_message_attach_video', 1)}
-            subtitle={attach.title}
-          />
-        )
-
       case 'Gif':
         return (
           <ComposerAttachCard
-            image={Attach.selectMediaImage(attach, {
-              width: 32 * window.devicePixelRatio,
-              height: 32 * window.devicePixelRatio
-            }, 'cover')?.url}
+            image={Attach.selectMediaImage(attach, 32 * pixelDensity.value, 'cover')?.url}
             icon={<Icon24Info />}
-            title={lang.usePlural('me_message_attach_gif', 1)}
+            title={attach.kind === 'Video'
+              ? lang.usePlural('me_message_attach_video', 1)
+              : lang.usePlural('me_message_attach_gif', 1)}
             subtitle={attach.title}
           />
         )
@@ -93,7 +82,10 @@ export const ComposerAttach = defineComponent<Props>((props) => {
       case 'Sticker':
         return (
           <ComposerAttachCard
-            image={attach.imagesWithBackground?.[0]?.url ?? attach.images?.[0]?.url}
+            image={Attach.selectImage(
+              attach.imagesWithBackground ?? attach.images ?? [],
+              32 * pixelDensity.value
+            )?.url}
             icon={<Icon24Info />}
             title={lang.use('me_message_attach_sticker')}
           />
