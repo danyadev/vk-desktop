@@ -15,14 +15,14 @@ type HistoryMessagesProps = {
 
 type HistoryBlock =
   | { kind: 'Date', date: number }
-  | { kind: 'Stack', stack: NonEmptyArray<Message.Message | Message.Foreign> }
+  | { kind: 'Stack', key: symbol, stack: NonEmptyArray<Message.Message | Message.Foreign> }
   | { kind: 'Unread', inReadBy: Message.Cmid | 0 }
 
 export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => {
   const { lang } = useServices()
 
-  const blocks = computed(() => {
-    return props.messages.reduce((blocks, message, index) => {
+  const blocks = computed<HistoryBlock[]>((previousBlocks) => {
+    const blocks = props.messages.reduce((blocks, message, index) => {
       const prevMessage = props.messages[index - 1]
 
       // It's important to not render the Unread block when we're not sure if it's the unread start.
@@ -44,7 +44,7 @@ export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => 
         !isSameDay(new Date(prevMessage.sentAt), new Date(message.sentAt))
       ) {
         blocks.push({ kind: 'Date', date: message.sentAt })
-        blocks.push({ kind: 'Stack', stack: [message] })
+        blocks.push({ kind: 'Stack', key: Symbol(), stack: [message] })
         return blocks
       }
 
@@ -53,21 +53,48 @@ export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => 
         prevMessage.kind !== message.kind ||
         prevMessage.authorId !== message.authorId
       ) {
-        blocks.push({ kind: 'Stack', stack: [message] })
+        blocks.push({ kind: 'Stack', key: Symbol(), stack: [message] })
         return blocks
       }
 
       prevBlock.stack.push(message)
       return blocks
     }, new Array<HistoryBlock>())
+
+    // Preserve stack identities across changes to the rendered history window
+    const previousKeys = new Map(
+      previousBlocks?.flatMap((block) => (
+        block.kind === 'Stack'
+          ? block.stack.map((message) => [getMessageIdentity(message), block.key] as const)
+          : []
+      ))
+    )
+
+    const reusedKeys = new Set<symbol>()
+
+    for (const block of blocks) {
+      if (block.kind !== 'Stack') continue
+
+      for (const message of block.stack) {
+        const key = previousKeys.get(getMessageIdentity(message))
+
+        // Each previous stack can retain its identity only once,
+        // as it may have been split into multiple stacks.
+        if (key && !reusedKeys.has(key)) {
+          block.key = key
+          reusedKeys.add(key)
+          break
+        }
+      }
+    }
+
+    return blocks
   })
 
   return () => blocks.value.map((block) => {
     switch (block.kind) {
       case 'Stack':
-        // Не указываем key, чтобы vue сам определял, какие стеки нужно создать, а какие обновить.
-        // Нет способа выразить key так, чтобы он не менялся при изменении того же стека(
-        return <MessagesStack convo={props.convo} messages={block.stack} />
+        return <MessagesStack key={block.key} convo={props.convo} messages={block.stack} />
 
       case 'Date': {
         const blockDate = new Date(block.date)
@@ -92,10 +119,7 @@ export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => 
 
       case 'Unread':
         return (
-          <div
-            class="HistoryMessages__unreadBlock"
-            key={`unread-${block.inReadBy}`}
-          >
+          <div class="HistoryMessages__unreadBlock" key={`unread-${block.inReadBy}`}>
             {lang.use('me_convo_unread_messages')}
           </div>
         )
@@ -104,3 +128,14 @@ export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => 
 }, {
   props: ['convo', 'messages', 'precedingCmid']
 })
+
+function getMessageIdentity(message: Message.Message | Message.Foreign) {
+  switch (message.kind) {
+    case 'Foreign':
+      return message
+    case 'Pending':
+      return `pending-${message.randomId}`
+    default:
+      return message.cmid
+  }
+}
