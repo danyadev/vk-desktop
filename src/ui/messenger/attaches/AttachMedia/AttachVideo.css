@@ -3,7 +3,7 @@
   color: var(--vkui--color_text_subhead);
 }
 
-.AttachVideo__blurredPreview {
+.AttachMedia__blurredImage {
   filter: blur(24px);
 }
 
@@ -19,7 +19,7 @@
   text-align: center;
 }
 
-.AttachVideo__restriction--withPreview {
+.AttachVideo__restriction--withImage {
   background: rgb(0 0 0 / 0.6);
   color: var(--vkui--color_text_contrast);
 }

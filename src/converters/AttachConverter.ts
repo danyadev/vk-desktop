@@ -212,14 +212,14 @@ function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
     isPadded: image.with_padding === 1
   }))
 
-  const firstFrames = canShowPreview
+  const firstFrame = canShowPreview
     ? fromApiImageList(apiVideo.first_frame ?? [])
     : undefined
 
   const dimensions =
     Attach.largestImage(images.filter((image) => !image.isPadded)) ??
     Attach.largestImage(images) ??
-    Attach.largestImage(firstFrames ?? []) ??
+    Attach.largestImage(firstFrame ?? []) ??
     (apiVideo.width && apiVideo.height
       ? { width: apiVideo.width, height: apiVideo.height }
       : undefined)
@@ -232,7 +232,7 @@ function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
     title: apiVideo.title ?? restriction?.title ?? '',
     duration: apiVideo.duration ?? 0,
     cover: isNonEmptyArray(images) ? images : undefined,
-    firstFrames,
+    firstFrame,
     width: dimensions?.width ?? 640,
     height: dimensions?.height ?? 360,
     playerUrl: apiVideo.player,

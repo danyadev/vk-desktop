@@ -1,7 +1,9 @@
 import * as Attach from 'model/Attach'
 
-const MAX_ROW_WIDTH = 580
+const MAX_GRID_WIDTH = 580
+const MAX_GRID_HEIGHT = 600
 const MAX_ITEM_HEIGHT = 500
+const TARGET_ROW_HEIGHT = 220
 const MIN_ITEM_SIZE = 50
 const ITEM_GAP = 3
 
@@ -16,10 +18,15 @@ export type MediaLayoutItem = LayoutItem & {
   estimatedSize: { width: number, height: number }
 }
 
+export type MediaLayoutRow = {
+  items: MediaLayoutItem[]
+  maxHeight: number
+}
+
 export function generateMediaLayout(
   media: Attach.Media[],
   pixelDensity: number
-): MediaLayoutItem[][] {
+): MediaLayoutRow[] {
   const layoutItems = media.map<LayoutItem>((item) => {
     const dimensions = item.kind === 'Photo' ? item.image : item
 
@@ -36,7 +43,7 @@ export function generateMediaLayout(
       0
     )
 
-    const availableWidth = MAX_ROW_WIDTH - (row.length - 1) * ITEM_GAP
+    const availableWidth = MAX_GRID_WIDTH - (row.length - 1) * ITEM_GAP
 
     const estimatedHeight = Math.min(
       MAX_ITEM_HEIGHT,
@@ -48,70 +55,82 @@ export function generateMediaLayout(
       row.reduce((sum, item) => sum + item.width, 0) / totalRatio
     )
 
-    return row.map((item) => {
-      const ratio = item.width / item.height
+    return {
+      maxHeight: Math.max(MIN_ITEM_SIZE, preferredHeight),
+      items: row.map((item) => {
+        const ratio = item.width / item.height
 
-      return {
-        ...item,
-        preferredWidth: preferredHeight * ratio,
-        estimatedSize: {
-          width: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight * ratio) * pixelDensity),
-          height: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight) * pixelDensity)
+        return {
+          ...item,
+          preferredWidth: preferredHeight * ratio,
+          estimatedSize: {
+            width: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight * ratio) * pixelDensity),
+            height: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight) * pixelDensity)
+          }
         }
-      }
-    })
+      })
+    }
   })
 }
 
-function groupMediaIntoRows(layoutItems: LayoutItem[]) {
-  const count = layoutItems.length
-  const preferVerticalPositioning = layoutItems.reduce(
-    (ratio, item) => ratio + item.width / item.height,
-    0
-  ) / count > 1.2
+function groupMediaIntoRows(items: LayoutItem[]) {
+  const count = items.length
+  const maxItemsPerRow = Math.max(4, Math.ceil(count / 4))
 
-  // [[1], ([2]), ([3])]
-  // or
-  // [[1, (2), (3)]]
-  if (count <= 3) {
-    return preferVerticalPositioning
-      ? layoutItems.map((item) => [item])
-      : [layoutItems]
+  const layouts = [[items]]
+
+  for (let i = 1; i < count; i++) {
+    layouts.push([
+      items.slice(0, i),
+      items.slice(i)
+    ])
+
+    for (let j = i + 1; j < count; j++) {
+      layouts.push([
+        items.slice(0, i),
+        items.slice(i, j),
+        items.slice(j)
+      ])
+
+      for (let k = j + 1; k < count; k++) {
+        layouts.push([
+          items.slice(0, i),
+          items.slice(i, j),
+          items.slice(j, k),
+          items.slice(k)
+        ])
+      }
+    }
   }
 
-  // [[1, 2], [3, 4]]
-  if (count === 4) {
-    return [layoutItems.slice(0, 2), layoutItems.slice(2)]
+  return layouts
+    .filter((rows) => rows.every((row) => row.length <= maxItemsPerRow))
+    .reduce((best, layout) => (
+      scoreLayout(layout, count) < scoreLayout(best, count) ? layout : best
+    ))
+}
+
+function scoreLayout(rows: LayoutItem[][], count: number) {
+  let score = 0
+  let totalHeight = (rows.length - 1) * ITEM_GAP
+
+  const targetHeight = Math.max(
+    TARGET_ROW_HEIGHT,
+    MAX_GRID_HEIGHT / count
+  )
+
+  for (const row of rows) {
+    const totalRatio = row.reduce(
+      (sum, item) => sum + item.width / item.height,
+      0
+    )
+
+    const availableWidth = MAX_GRID_WIDTH - (row.length - 1) * ITEM_GAP
+    const height = availableWidth / totalRatio
+
+    totalHeight += height
+    score += (height - targetHeight) ** 2 * row.length
   }
 
-  // [[1], [2, 3], [4, 5]]
-  // or
-  // [[1, 2], [3, 4, 5]]
-  if (count === 5) {
-    return preferVerticalPositioning
-      ? [layoutItems.slice(0, 1), layoutItems.slice(1, 3), layoutItems.slice(3)]
-      : [layoutItems.slice(0, 2), layoutItems.slice(2)]
-  }
-
-  // [[1, 2], [3, 4], [5, 6]]
-  // or
-  // [[1, 2, 3], [4, 5, 6]]
-  if (count === 6) {
-    return preferVerticalPositioning
-      ? [layoutItems.slice(0, 2), layoutItems.slice(2, 4), layoutItems.slice(4)]
-      : [layoutItems.slice(0, 3), layoutItems.slice(3)]
-  }
-
-  // [[1, 2], [3, 4], [5, 6, 7]]
-  if (count === 7) {
-    return [layoutItems.slice(0, 2), layoutItems.slice(2, 4), layoutItems.slice(4)]
-  }
-
-  // [[1, 2], [3, 4, 5], [6, 7, 8]
-  if (count === 8) {
-    return [layoutItems.slice(0, 2), layoutItems.slice(2, 5), layoutItems.slice(5)]
-  }
-
-  // [[1, 2, 3], [4, 5, 6], [7, 8, 9, (10)]]
-  return [layoutItems.slice(0, 3), layoutItems.slice(3, 6), layoutItems.slice(6)]
+  return score + Math.max(0, totalHeight - MAX_GRID_HEIGHT) ** 2
 }

@@ -21,14 +21,14 @@ export const ComposerAttachPhoto = defineComponent<Props>((props) => {
 
   return () => {
     const { photo } = props
-    const src = photo
-      ? Attach.selectMediaImage(photo, 100 * pixelDensity.value, 'cover')?.url ?? photo.image.url
+    const url = photo
+      ? Attach.selectMediaImage(photo, 100 * pixelDensity.value, 'cover')?.url
       : objectUrl
 
     return (
       <img
         class={['ComposerAttachPhoto', photo && 'ComposerAttachPhoto--clickable']}
-        src={src}
+        src={url}
         onClick={() => photo && photoViewerModal.open({ url: photo.image.url })}
       />
     )

@@ -19,24 +19,25 @@ import './AttachVideo.css'
 
 type Props = {
   video: Attach.Video
+  imageUrl?: string
+  previewUrl?: string
   width: number
   height: number
-  poster?: string
-  previewSrc?: string
   isOnlyMedia: boolean
 }
 
 export const AttachVideo = defineComponent<Props>((props) => {
   return () => {
-    const { video, poster, previewSrc, width, height, isOnlyMedia } = props
+    const { video, imageUrl, previewUrl, width, height, isOnlyMedia } = props
     const { restriction } = video
-    const url = video.playerUrl ?? `https://vk.com/video${video.ownerId}_${video.id}`
+    const url = `https://vk.com/video${video.ownerId}_${video.id}` +
+      (video.accessKey ? `?list=${video.accessKey}` : '')
 
-    const image = poster && (
+    const image = imageUrl && (
       <Image
-        class={['AttachMedia__content', restriction?.blur && 'AttachVideo__blurredPreview']}
-        src={poster}
-        previewSrc={previewSrc}
+        class={['AttachMedia__content', restriction?.blur && 'AttachMedia__blurredImage']}
+        src={imageUrl}
+        previewSrc={previewUrl}
         width={width}
         height={height}
         withoutBorder
@@ -51,7 +52,7 @@ export const AttachVideo = defineComponent<Props>((props) => {
           <AttachVideoRestriction
             restriction={restriction}
             url={url}
-            hasPreview={!!poster}
+            hasImage={!!imageUrl}
             isOnlyMedia={isOnlyMedia}
           />
         </div>
@@ -71,13 +72,13 @@ export const AttachVideo = defineComponent<Props>((props) => {
     )
   }
 }, {
-  props: ['video', 'width', 'height', 'poster', 'previewSrc', 'isOnlyMedia']
+  props: ['video', 'width', 'height', 'imageUrl', 'previewUrl', 'isOnlyMedia']
 })
 
 type RestrictionProps = {
   restriction: NonNullable<Attach.Video['restriction']>
   url: string
-  hasPreview: boolean
+  hasImage: boolean
   isOnlyMedia: boolean
 }
 
@@ -86,7 +87,7 @@ const AttachVideoRestriction = defineComponent<RestrictionProps>((props) => {
   const modal = useModal()
 
   return () => {
-    const { restriction, url, hasPreview, isOnlyMedia } = props
+    const { restriction, url, hasImage, isOnlyMedia } = props
     const Icon = getRestrictionIcon(restriction.iconName)
     const Container = isOnlyMedia ? 'div' : ButtonBase
     const playButtonTitle = restriction.canPlay
@@ -98,7 +99,7 @@ const AttachVideoRestriction = defineComponent<RestrictionProps>((props) => {
         <Container
           class={[
             'AttachVideo__restriction',
-            hasPreview && 'AttachVideo__restriction--withPreview'
+            hasImage && 'AttachVideo__restriction--withImage'
           ]}
           onClick={isOnlyMedia ? undefined : modal.open}
         >
@@ -137,7 +138,7 @@ const AttachVideoRestriction = defineComponent<RestrictionProps>((props) => {
     )
   }
 }, {
-  props: ['restriction', 'url', 'hasPreview', 'isOnlyMedia']
+  props: ['restriction', 'url', 'hasImage', 'isOnlyMedia']
 })
 
 function getRestrictionIcon(name?: string) {

@@ -1,7 +1,7 @@
 .AttachMedia {
   display: flex;
   flex-direction: column;
-  max-height: 700px;
+  max-height: 600px;
   gap: 3px;
 }
 
@@ -16,7 +16,6 @@
   isolation: isolate;
   min-width: 50px;
   min-height: 50px;
-  max-height: 500px;
   border-radius: 3px;
   overflow: hidden;
   flex: auto;

@@ -14,8 +14,8 @@ type Props = {
 
 export const AttachMedia = defineComponent<Props>((props) => {
   const pixelDensity = usePixelDensity()
-  const layout = computed(() => generateMediaLayout(props.media, pixelDensity.value))
   const { photoViewerModal } = useGlobalModal()
+  const layout = computed(() => generateMediaLayout(props.media, pixelDensity.value))
 
   const renderItem = ({
     media,
@@ -58,10 +58,10 @@ export const AttachMedia = defineComponent<Props>((props) => {
           <AttachVideo
             key={Attach.id(media)}
             video={media}
+            imageUrl={image?.url}
+            previewUrl={preview?.url}
             width={width}
             height={height}
-            poster={image?.url}
-            previewSrc={preview?.url}
             isOnlyMedia={props.media.length === 1}
             style={style}
           />
@@ -72,10 +72,10 @@ export const AttachMedia = defineComponent<Props>((props) => {
           <AttachGif
             key={Attach.id(media)}
             gif={media}
+            imageUrl={image?.url}
+            previewUrl={preview?.url}
             width={width}
             height={height}
-            poster={image?.url}
-            previewSrc={preview?.url}
             isOnlyMedia={props.media.length === 1}
             style={style}
           />
@@ -85,9 +85,9 @@ export const AttachMedia = defineComponent<Props>((props) => {
 
   return () => (
     <div class="AttachMedia">
-      {layout.value.map((row) => (
-        <div class="AttachMedia__row">
-          {row.map(renderItem)}
+      {layout.value.map(({ items, maxHeight }) => (
+        <div class="AttachMedia__row" style={{ maxHeight: `${maxHeight}px` }}>
+          {items.map(renderItem)}
         </div>
       ))}
     </div>

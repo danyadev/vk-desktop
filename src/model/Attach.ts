@@ -42,7 +42,7 @@ export type Video = {
   title: string
   duration: number
   cover: VideoImageList | undefined
-  firstFrames: ImageList | undefined
+  firstFrame: ImageList | undefined
   width: number
   height: number
   playerUrl?: string
@@ -563,7 +563,7 @@ function mediaImageGroups(media: Media): Image[][] {
       return [
         media.cover?.filter((image) => !image.isPadded) ?? [],
         media.cover ?? [],
-        media.firstFrames ?? []
+        media.firstFrame ?? []
       ]
   }
 }

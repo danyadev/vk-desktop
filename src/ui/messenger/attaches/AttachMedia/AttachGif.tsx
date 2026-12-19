@@ -10,10 +10,10 @@ import './AttachGif.css'
 
 type Props = {
   gif: Attach.Gif
+  imageUrl?: string
+  previewUrl?: string
   width: number
   height: number
-  poster?: string
-  previewSrc?: string
   isOnlyMedia: boolean
 }
 
@@ -29,8 +29,7 @@ export const AttachGif = defineComponent<Props>((props) => {
   const savedId = shallowRef<number>()
 
   const isPlaybackActive = computed(() => (
-    playbackState.value === 'loading' ||
-    playbackState.value === 'playing'
+    playbackState.value === 'loading' || playbackState.value === 'playing'
   ))
 
   const togglePlayback = () => {
@@ -97,7 +96,7 @@ export const AttachGif = defineComponent<Props>((props) => {
   return () => {
     const { gif } = props
     const videoUrl = useGifFile.value ? undefined : gif.videoUrl
-    const imageSrc = (isPlaybackActive.value && !videoUrl && gif.url) || props.poster
+    const imageUrl = (isPlaybackActive.value && !videoUrl && gif.url) || props.imageUrl
 
     return (
       <div
@@ -111,7 +110,7 @@ export const AttachGif = defineComponent<Props>((props) => {
           <video
             class="AttachMedia__content"
             src={videoUrl}
-            poster={props.poster}
+            poster={props.imageUrl}
             muted
             autoplay
             loop
@@ -119,15 +118,15 @@ export const AttachGif = defineComponent<Props>((props) => {
             onWaiting={() => updatePlaybackState('loading')}
             onError={handleVideoError}
           />
-        ) : imageSrc && (
+        ) : imageUrl && (
           <Image
             class="AttachMedia__content"
-            src={imageSrc}
-            previewSrc={(isPlaybackActive.value && props.poster) || props.previewSrc}
+            src={imageUrl}
+            previewSrc={(isPlaybackActive.value && props.imageUrl) || props.previewUrl}
             width={props.width}
             height={props.height}
             fit="contain"
-            withoutPreviewBlur={isPlaybackActive.value && !!props.poster}
+            withoutPreviewBlur={isPlaybackActive.value && !!props.imageUrl}
             withoutBorder
             withoutRetry
             onLoad={isPlaybackActive.value ? () => updatePlaybackState('playing') : undefined}
@@ -166,7 +165,7 @@ export const AttachGif = defineComponent<Props>((props) => {
     )
   }
 }, {
-  props: ['gif', 'width', 'height', 'poster', 'previewSrc', 'isOnlyMedia']
+  props: ['gif', 'imageUrl', 'previewUrl', 'width', 'height', 'isOnlyMedia']
 })
 
 function formatFileSize(size: number, locale: string) {
