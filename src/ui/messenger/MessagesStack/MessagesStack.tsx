@@ -166,6 +166,8 @@ const StackMessage = defineComponent<StackMessageProps>((props) => {
         ]}
         data-cmid={message.kind === 'Foreign' ? undefined : message.cmid}
         onClick={selectable ? onSelect : undefined}
+        // Prevent selecting text
+        onMousedown={selectable ? (event) => event.preventDefault() : undefined}
       >
         {props.convo && isConfirmed && (
           <span class="MessagesStack__selection">
