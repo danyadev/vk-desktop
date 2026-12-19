@@ -83,8 +83,8 @@ export const useConvoHistoryViewport = (
     return [...$historyElement.value?.querySelectorAll<HTMLElement>('[data-cmid]') ?? []]
   }
 
-  const getNearbyMessageElement = (cmid: Message.Cmid) => {
-    const exact = getMessageElement(cmid)
+  const getNearbyMessageElement = (cmid: Message.Cmid | 0) => {
+    const exact = cmid && getMessageElement(cmid)
     if (exact) {
       return exact
     }
@@ -207,7 +207,7 @@ export const useConvoHistoryViewport = (
   }
 
   const scrollToInitialPosition = (
-    startCmid: Message.Cmid,
+    startCmid: Message.Cmid | 0,
     preferUnreadBoundary = false
   ) => {
     const historyElement = $historyElement.value
