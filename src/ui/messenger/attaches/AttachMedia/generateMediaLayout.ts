@@ -38,25 +38,18 @@ export function generateMediaLayout(
   })
 
   return groupMediaIntoRows(layoutItems).map((row) => {
-    const totalRatio = row.reduce(
-      (sum, item) => sum + item.width / item.height,
-      0
-    )
-
-    const availableWidth = MAX_GRID_WIDTH - (row.length - 1) * ITEM_GAP
-
-    const estimatedHeight = Math.min(
-      MAX_ITEM_HEIGHT,
-      availableWidth / totalRatio
-    )
-
+    const totalRatio = row.reduce((sum, item) => sum + item.width / item.height, 0)
     const preferredHeight = Math.min(
       MAX_ITEM_HEIGHT,
       row.reduce((sum, item) => sum + item.width, 0) / totalRatio
     )
 
+    const availableWidth = MAX_GRID_WIDTH - (row.length - 1) * ITEM_GAP
+    const maxHeight = Math.max(MIN_ITEM_SIZE, preferredHeight)
+    const estimatedHeight = Math.min(maxHeight, availableWidth / totalRatio)
+
     return {
-      maxHeight: Math.max(MIN_ITEM_SIZE, preferredHeight),
+      maxHeight,
       items: row.map((item) => {
         const ratio = item.width / item.height
 
