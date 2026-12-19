@@ -1,0 +1,41 @@
+.AttachVideo--restricted {
+  background: var(--vkd--color_background_attach_placeholder);
+  color: var(--vkui--color_text_subhead);
+}
+
+.AttachVideo__blurredPreview {
+  filter: blur(24px);
+}
+
+.AttachVideo__restriction {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+}
+
+.AttachVideo__restriction--withPreview {
+  background: rgb(0 0 0 / 0.6);
+  color: var(--vkui--color_text_contrast);
+}
+
+.AttachVideo__restriction > svg {
+  flex: none;
+}
+
+.AttachVideo__restrictionTitle {
+  font-size: 13px;
+  line-height: 16px;
+  overflow: hidden;
+}
+
+.AttachVideo__restrictionText {
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 0.8;
+}

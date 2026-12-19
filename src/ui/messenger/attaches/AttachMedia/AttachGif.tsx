@@ -5,6 +5,7 @@ import { useInView, useViewer } from 'hooks'
 import { ButtonIcon } from 'ui/ui/ButtonIcon/ButtonIcon'
 import { Image } from 'ui/ui/Image/Image'
 import { Icon24AddCircleOutline, Icon24CheckOutline, Icon24Play } from 'assets/icons'
+import './AttachGif.css'
 
 type Props = {
   gif: Attach.Gif
@@ -63,15 +64,14 @@ export const AttachGif = defineComponent<Props>((props) => {
     return (
       <div
         ref={ref}
-        class={['AttachMedia__item AttachMedia__gif', {
-          'AttachMedia__gif--playing': isPlaying.value
+        class={['AttachMedia__item AttachGif', {
+          'AttachGif--playing': isPlaying.value
         }]}
-        style={{ aspectRatio: props.width / props.height }}
         onClick={() => (isPlaying.value = !isPlaying.value)}
       >
         {isPlaying.value && gif.videoUrl ? (
           <video
-            class="AttachMedia__gifVideo"
+            class="AttachMedia__content"
             src={gif.videoUrl}
             poster={props.poster}
             muted
@@ -84,11 +84,13 @@ export const AttachGif = defineComponent<Props>((props) => {
         ) : imageSrc && (
           <Image
             key={imageSrc}
-            class="AttachMedia__image"
+            class="AttachMedia__content"
             src={imageSrc}
             previewSrc={props.previewSrc}
             width={props.width}
             height={props.height}
+            fit="contain"
+            withoutBorder
           />
         )}
 
@@ -102,7 +104,7 @@ export const AttachGif = defineComponent<Props>((props) => {
 
         {props.isOnlyMedia && gif.ownerId !== viewer.id && (
           <ButtonIcon
-            class="AttachMedia__gifSave"
+            class="AttachGif__save"
             loading={isSaving.value}
             icon={savedId.value !== undefined
               ? <Icon24CheckOutline width={20} height={20} />

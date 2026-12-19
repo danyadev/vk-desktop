@@ -15,6 +15,7 @@ import {
   Icon24Play,
   Icon28DeleteOutline
 } from 'assets/icons'
+import './AttachVideo.css'
 
 type Props = {
   video: Attach.Video
@@ -26,76 +27,39 @@ type Props = {
 }
 
 export const AttachVideo = defineComponent<Props>((props) => {
-  const { lang } = useServices()
-  const restrictionModal = useModal()
-
   return () => {
-    const { video, poster, previewSrc, width, height } = props
+    const { video, poster, previewSrc, width, height, isOnlyMedia } = props
     const { restriction } = video
     const url = video.playerUrl ?? `https://vk.com/video${video.ownerId}_${video.id}`
 
     const image = poster && (
       <Image
-        class={['AttachMedia__image', restriction?.blur && 'AttachMedia__image--blurred']}
+        class={['AttachMedia__content', restriction?.blur && 'AttachVideo__blurredPreview']}
         src={poster}
         previewSrc={previewSrc}
         width={width}
         height={height}
+        withoutBorder
+        withoutRetry
       />
     )
 
     if (restriction) {
-      const Icon = getRestrictionIcon(restriction.iconName)
-      const playButtonTitle = restriction.canPlay
-        ? restriction.playButtonTitle
-        : undefined
-
       return (
-        <div class="AttachMedia__item AttachMedia__video--restricted">
+        <div class="AttachMedia__item AttachVideo AttachVideo--restricted">
           {image}
-
-          <ButtonBase
-            class={['AttachMedia__restriction', poster && 'AttachMedia__restriction--withPreview']}
-            onClick={props.isOnlyMedia ? undefined : restrictionModal.open}
-            Component={props.isOnlyMedia ? 'span' : 'button'}
-          >
-            <Icon width={24} height={24} />
-            <span class="AttachMedia__restrictionTitle">
-              {restriction.title}
-            </span>
-            {props.isOnlyMedia && restriction.text && restriction.text !== restriction.title && (
-              <span class="AttachMedia__restrictionText">
-                {restriction.text}
-              </span>
-            )}
-            {props.isOnlyMedia && playButtonTitle && (
-              <Button size="small" href={url}>{playButtonTitle}</Button>
-            )}
-          </ButtonBase>
-
-          <Modal
-            opened={restrictionModal.opened}
-            onClose={restrictionModal.close}
-            title={restriction.title}
-            buttons={playButtonTitle
-              ? [
-                  <Button mode="secondary" onClick={restrictionModal.close}>
-                    {lang.use('modal_cancel_label')}
-                  </Button>,
-                  <Button href={url} onClick={restrictionModal.close}>
-                    {playButtonTitle}
-                  </Button>
-                ]
-              : undefined}
-          >
-            {restriction.text}
-          </Modal>
+          <AttachVideoRestriction
+            restriction={restriction}
+            url={url}
+            hasPreview={!!poster}
+            isOnlyMedia={isOnlyMedia}
+          />
         </div>
       )
     }
 
     return (
-      <ButtonBase class="AttachMedia__item AttachMedia__video" href={url}>
+      <ButtonBase class="AttachMedia__item AttachVideo" href={url}>
         {image}
         <span class="AttachMedia__play"><Icon24Play /></span>
         {video.duration > 0 && (
@@ -108,6 +72,72 @@ export const AttachVideo = defineComponent<Props>((props) => {
   }
 }, {
   props: ['video', 'width', 'height', 'poster', 'previewSrc', 'isOnlyMedia']
+})
+
+type RestrictionProps = {
+  restriction: NonNullable<Attach.Video['restriction']>
+  url: string
+  hasPreview: boolean
+  isOnlyMedia: boolean
+}
+
+const AttachVideoRestriction = defineComponent<RestrictionProps>((props) => {
+  const { lang } = useServices()
+  const modal = useModal()
+
+  return () => {
+    const { restriction, url, hasPreview, isOnlyMedia } = props
+    const Icon = getRestrictionIcon(restriction.iconName)
+    const Container = isOnlyMedia ? 'div' : ButtonBase
+    const playButtonTitle = restriction.canPlay
+      ? restriction.playButtonTitle
+      : undefined
+
+    return (
+      <>
+        <Container
+          class={[
+            'AttachVideo__restriction',
+            hasPreview && 'AttachVideo__restriction--withPreview'
+          ]}
+          onClick={isOnlyMedia ? undefined : modal.open}
+        >
+          <Icon width={24} height={24} />
+          <span class="AttachVideo__restrictionTitle">
+            {restriction.title}
+          </span>
+          {isOnlyMedia && restriction.text !== restriction.title && (
+            <span class="AttachVideo__restrictionText">{restriction.text}</span>
+          )}
+          {isOnlyMedia && playButtonTitle && (
+            <Button size="small" href={url}>{playButtonTitle}</Button>
+          )}
+        </Container>
+
+        {!isOnlyMedia && (
+          <Modal
+            opened={modal.opened}
+            onClose={modal.close}
+            title={restriction.title}
+            buttons={playButtonTitle
+              ? [
+                  <Button mode="secondary" onClick={modal.close}>
+                    {lang.use('modal_cancel_label')}
+                  </Button>,
+                  <Button href={url} onClick={modal.close}>
+                    {playButtonTitle}
+                  </Button>
+                ]
+              : undefined}
+          >
+            {restriction.text}
+          </Modal>
+        )}
+      </>
+    )
+  }
+}, {
+  props: ['restriction', 'url', 'hasPreview', 'isOnlyMedia']
 })
 
 function getRestrictionIcon(name?: string) {

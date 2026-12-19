@@ -24,9 +24,8 @@ export const AttachMedia = defineComponent<Props>((props) => {
     preferredWidth,
     estimatedSize
   }: MediaLayoutItem) => {
-    const fit = media.kind === 'Video' ? 'cover' : 'contain'
-    const image = Attach.selectMediaImage(media, estimatedSize, fit)
-    const preview = Attach.selectMediaImage(media, { width: 75, height: 75 }, fit)
+    const image = Attach.selectMediaImage(media, estimatedSize)
+    const preview = Attach.selectMediaImage(media, { width: 75, height: 75 })
 
     const style = {
       width: `${preferredWidth}px`,
@@ -39,16 +38,17 @@ export const AttachMedia = defineComponent<Props>((props) => {
         return (
           <div
             key={Attach.id(media)}
-            class="AttachMedia__item"
+            class="AttachMedia__item AttachMedia__photo"
             style={style}
+            onClick={() => photoViewerModal.open({ url: media.image.url })}
           >
             <Image
-              class="AttachMedia__image"
+              class="AttachMedia__content"
               src={image?.url ?? media.image.url}
               previewSrc={preview?.url}
               width={width}
               height={height}
-              onClick={() => photoViewerModal.open({ url: media.image.url })}
+              withoutBorder
             />
           </div>
         )
@@ -86,9 +86,9 @@ export const AttachMedia = defineComponent<Props>((props) => {
   return () => (
     <div class="AttachMedia">
       {layout.value.map((row) => (
-        <span class="AttachMedia__row">
+        <div class="AttachMedia__row">
           {row.map(renderItem)}
-        </span>
+        </div>
       ))}
     </div>
   )
