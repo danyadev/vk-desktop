@@ -51,19 +51,28 @@ export const ConvoHistory = defineComponent<Props>((props) => {
 
   const windowSlice = computed(() => {
     const { fromIndex, toIndex, aroundIndex } = historySlice.value
-    const from = aroundIndex === -1
-      ? 0
-      : Math.max(fromIndex, aroundIndex - messagesWindowWingSize.value)
-    const to = aroundIndex === -1
-      ? 0
-      : Math.min(toIndex, aroundIndex + messagesWindowWingSize.value + 1)
+    if (aroundIndex === -1) {
+      return {
+        items: [],
+        windowStart: undefined,
+        windowEnd: undefined,
+        cmidBeforeWindow: undefined,
+        cmidAfterWindow: undefined
+      }
+    }
+
+    const from = Math.max(fromIndex, aroundIndex - messagesWindowWingSize.value)
+    const to = Math.min(toIndex, aroundIndex + messagesWindowWingSize.value + 1)
     const items = convo.history.slice(from, to) as Array<History.Item<Message.Confirmed>>
+    const prevNode = convo.history[from - 1]
+    const nextNode = convo.history[to]
+
     return {
       items,
       windowStart: items[0],
       windowEnd: items[items.length - 1],
-      hasStartWindowOffset: aroundIndex !== -1 && from > fromIndex,
-      hasEndWindowOffset: aroundIndex !== -1 && to < toIndex
+      cmidBeforeWindow: prevNode?.kind === 'Item' ? prevNode.item.cmid : undefined,
+      cmidAfterWindow: nextNode?.kind === 'Item' ? nextNode.item.cmid : undefined
     }
   })
 
@@ -137,13 +146,13 @@ export const ConvoHistory = defineComponent<Props>((props) => {
     { flush: 'post' }
   )
 
-  // Move the anchor before pinnedToBottom becomes false and window adjustment screws everything up
-  watch(() => windowSlice.value.hasEndWindowOffset, () => {
+  // Maintain the window around the bottom while pinned to bottom
+  watch(() => !!windowSlice.value.cmidAfterWindow, () => {
     if (session.navigationRequest) {
       return
     }
-    const { hasEndWindowOffset, windowEnd } = windowSlice.value
-    if (hasEndWindowOffset && windowEnd && pinnedToBottom.value) {
+    const { cmidAfterWindow, windowEnd } = windowSlice.value
+    if (cmidAfterWindow && windowEnd && pinnedToBottom.value) {
       session.anchorCmid = windowEnd.item.cmid
     }
   }, { flush: 'pre' })
@@ -158,7 +167,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
     showHopNavigation.value = distanceFromBottom > SHOW_HOP_NAVIGATION_THRESHOLD
     pinnedToBottom.value =
       !historySlice.value.gapAfter &&
-      !windowSlice.value.hasEndWindowOffset &&
+      !windowSlice.value.cmidAfterWindow &&
       distanceFromBottom < PINNED_TO_BOTTOM_THRESHOLD
   }
 
@@ -200,11 +209,11 @@ export const ConvoHistory = defineComponent<Props>((props) => {
 
   return () => {
     const { effectiveAroundId, gapBefore, gapAround, gapAfter } = historySlice.value
-    const { items, windowStart, windowEnd, hasStartWindowOffset, hasEndWindowOffset } =
+    const { items, windowStart, windowEnd, cmidBeforeWindow, cmidAfterWindow } =
       windowSlice.value
     const messages = [
       ...items.map(({ item }) => item),
-      ...(!gapAfter && !hasEndWindowOffset ? convo.pendingMessages : [])
+      ...(!gapAfter && !cmidAfterWindow ? convo.pendingMessages : [])
     ]
 
     if (gapAround) {
@@ -241,7 +250,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
           >
             <div class="ConvoHistory__topFiller" />
 
-            {windowStart && hasStartWindowOffset ? (
+            {windowStart && cmidBeforeWindow ? (
               <WindowBoundary
                 key={windowStart.id}
                 onReach={() => moveWindowSlice(windowStart.item.cmid)}
@@ -258,10 +267,10 @@ export const ConvoHistory = defineComponent<Props>((props) => {
             <HistoryMessages
               convo={convo}
               messages={messages}
-              hasMessagesAbove={!!gapBefore || hasStartWindowOffset}
+              precedingCmid={cmidBeforeWindow ?? gapBefore?.toId}
             />
 
-            {windowEnd && hasEndWindowOffset ? (
+            {windowEnd && cmidAfterWindow ? (
               <WindowBoundary
                 key={windowEnd.id}
                 onReach={() => moveWindowSlice(windowEnd.item.cmid)}
@@ -276,7 +285,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
             ) : null}
 
             <div class="ConvoHistory__footer">
-              {!gapAfter && !hasEndWindowOffset && typingUsers && isNonEmptyArray(typingUsers) && (
+              {!gapAfter && !cmidAfterWindow && typingUsers && isNonEmptyArray(typingUsers) && (
                 <ConvoTyping
                   typingUsers={typingUsers}
                   namesLimit={convo.kind === 'ChatConvo' ? undefined : 0}
@@ -288,7 +297,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
 
         {isMounted.value && (
           <Transition name="ConvoHistory__hopNavigation-">
-            {(showHopNavigation.value || !!gapAfter || hasEndWindowOffset) && (
+            {(showHopNavigation.value || !!gapAfter || cmidAfterWindow) && (
               <div class="ConvoHistory__hopNavigation">
                 <ButtonIcon
                   class="ConvoHistory__hopNavigationButton"

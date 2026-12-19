@@ -10,13 +10,13 @@ import './HistoryMessages.css'
 type HistoryMessagesProps = {
   convo?: Convo.Convo
   messages: Array<Message.Message | Message.Foreign>
-  hasMessagesAbove: boolean
+  precedingCmid?: number
 }
 
 type HistoryBlock =
   | { kind: 'Date', date: number }
   | { kind: 'Stack', stack: NonEmptyArray<Message.Message | Message.Foreign> }
-  | { kind: 'Unread', inReadBy: Message.Cmid }
+  | { kind: 'Unread', inReadBy: Message.Cmid | 0 }
 
 export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => {
   const { lang } = useServices()
@@ -29,9 +29,9 @@ export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => 
       // Otherwise, we'll have a risk of scrolling to a wrong unread block via an anchor
       if (
         !message.isOut &&
-        props.convo?.inReadBy &&
+        props.convo &&
         Message.isUnread(message, props.convo) &&
-        (prevMessage ? !Message.isUnread(prevMessage, props.convo) : !props.hasMessagesAbove)
+        (prevMessage?.cmid ?? props.precedingCmid ?? 0) <= props.convo.inReadBy
       ) {
         blocks.push({ kind: 'Unread', inReadBy: props.convo.inReadBy })
       }
@@ -102,5 +102,5 @@ export const HistoryMessages = defineComponent<HistoryMessagesProps>((props) => 
     }
   })
 }, {
-  props: ['convo', 'messages', 'hasMessagesAbove']
+  props: ['convo', 'messages', 'precedingCmid']
 })
