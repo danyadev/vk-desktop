@@ -54,6 +54,7 @@
 }
 
 .ConvoComposer__addAttaches:hover,
+.ConvoComposer__addAttaches.Popper__trigger--active,
 .ConvoComposer__send:hover {
   opacity: 1;
 }
