@@ -155,7 +155,12 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
         if (!apiConvosMap.has(peerId)) {
           if (eventId === 10004) {
             convo.minorSortId = update[3]
-            !message.isOut && convo.unreadCount++
+
+            if (message.isOut) {
+              convo.inReadBy = cmid
+            } else {
+              convo.unreadCount++
+            }
           }
 
           if (convo.kind === 'ChatConvo' && !message.isOut && Message.isUnread(message, convo)) {
