@@ -112,7 +112,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
 
     if (session.viewportPosition) {
       restoreViewportPosition(session.viewportPosition)
-    } else if (session.anchorCmid) {
+    } else {
       scrollToInitialPosition(session.anchorCmid, true)
     }
 
@@ -136,7 +136,9 @@ export const ConvoHistory = defineComponent<Props>((props) => {
       }
 
       if (prevSlice.gapAround && !slice.gapAround) {
-        scrollToInitialPosition(Message.resolveCmid(slice.effectiveAroundId))
+        // Position the viewport once history around the anchor becomes available,
+        // either on initial opening or after history invalidation
+        scrollToInitialPosition(session.anchorCmid, true)
       }
       if (prevRequest) {
         // In case navigation did not change scroll position, but still navigated to another slice
