@@ -85,7 +85,7 @@ export const MessageViewerModal = defineComponent(() => {
         <div class="MessageViewerModal__scroll" ref={$body}>
           <KeepAlive>
             {'messages' in params ? (
-              <HistoryMessages key={entry.id} messages={params.messages} hasMessagesAbove={false} />
+              <HistoryMessages key={entry.id} messages={params.messages} />
             ) : (
               <FetchedMessageView key={entry.id} peerId={params.peerId} cmid={params.cmid} />
             )}

@@ -81,7 +81,7 @@ export const FetchedMessageView = defineComponent<Props>((props) => {
           {lang.use('messageViewerModal_unavailable')}
         </div>
       ) : message.value ? (
-        <HistoryMessages messages={[message.value]} hasMessagesAbove={false} />
+        <HistoryMessages messages={[message.value]} />
       ) : null}
     </div>
   )
