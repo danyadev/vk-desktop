@@ -1,0 +1,30 @@
+.AttachGif {
+  cursor: pointer;
+}
+
+.AttachGif--playing:not(:hover) :is(.AttachMedia__meta, .AttachGif__save) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.AttachGif__save {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 30px;
+  height: 30px;
+  color: var(--vkui--color_text_contrast);
+  background: var(--vkui--color_overlay_primary);
+  transition:
+    background-color var(--fastTransition),
+    opacity var(--fastTransition),
+    visibility var(--fastTransition);
+}
+
+.AttachGif__save:hover {
+  background: var(--vkui--color_overlay_primary--active);
+}
+
+.AttachGif__save .Spinner {
+  color: inherit;
+}

@@ -1,10 +1,12 @@
 import { BaseImage } from 'services/contracts/api/objects/BaseImage'
+import { DocsDoc } from 'services/contracts/api/objects/DocsDoc'
 import {
   MessagesMessageAttachment,
   MessagesMessageAttachmentWall
 } from 'services/contracts/api/objects/MessagesMessageAttachment'
 import { PhotosPhoto } from 'services/contracts/api/objects/PhotosPhoto'
 import { PhotosPhotoSize } from 'services/contracts/api/objects/PhotosPhotoSize'
+import { VideoVideo } from 'services/contracts/api/objects/VideoVideo'
 import * as Attach from 'model/Attach'
 import * as Peer from 'model/Peer'
 import { insertPeers } from 'actions'
@@ -67,13 +69,34 @@ export function fromApiAttaches(
 
       case 'photo': {
         const photo = apiAttach.photo && fromApiAttachPhoto(apiAttach.photo)
-
         if (!photo) {
           addUnknown(apiAttach)
           break
         }
 
-        attaches.photos = [...(attaches.photos ?? []), photo]
+        attaches.media = [...(attaches.media ?? []), photo]
+        break
+      }
+
+      case 'video': {
+        const video = apiAttach.video && fromApiAttachVideo(apiAttach.video)
+        if (!video) {
+          addUnknown(apiAttach)
+          break
+        }
+
+        attaches.media = [...(attaches.media ?? []), video]
+        break
+      }
+
+      case 'doc': {
+        const gif = apiAttach.doc && fromApiAttachGif(apiAttach.doc)
+        if (!gif) {
+          addUnknown(apiAttach)
+          break
+        }
+
+        attaches.media = [...(attaches.media ?? []), gif]
         break
       }
 
@@ -99,7 +122,6 @@ export function fromApiAttaches(
 
       case 'wall': {
         const wall = apiAttach.wall && fromApiAttachWall(apiAttach.wall)
-
         if (!wall) {
           addUnknown(apiAttach)
           break
@@ -152,7 +174,13 @@ function fromApiAttachWall(apiWall: MessagesMessageAttachmentWall): Attach.Wall 
 }
 
 export function fromApiAttachPhoto(apiPhoto: PhotosPhoto): Attach.Photo | undefined {
-  if (!apiPhoto.orig_photo) {
+  const sizes = fromApiImageSizes(apiPhoto.sizes ?? [])
+  const image =
+    apiPhoto.orig_photo ??
+    Attach.largestImage(Attach.imagesByType(sizes, Attach.PHOTO_PROPORTIONAL_SIZES)) ??
+    Attach.largestImage([...sizes.values()])
+
+  if (!image) {
     return
   }
 
@@ -161,8 +189,103 @@ export function fromApiAttachPhoto(apiPhoto: PhotosPhoto): Attach.Photo | undefi
     id: apiPhoto.id,
     ownerId: Peer.resolveOwnerId(apiPhoto.owner_id),
     accessKey: apiPhoto.access_key,
-    image: apiPhoto.orig_photo,
-    sizes: fromApiImageSizes(apiPhoto.sizes ?? [])
+    image,
+    sizes
+  }
+}
+
+function fromApiAttachVideo(apiVideo: VideoVideo): Attach.Video | undefined {
+  if (!apiVideo.id || !apiVideo.owner_id) {
+    return
+  }
+
+  const { restriction } = apiVideo
+  const canShowPreview =
+    !restriction ||
+    restriction.can_preview === 1 ||
+    restriction.blur === 1
+
+  const images = (canShowPreview ? apiVideo.image ?? [] : []).map((image) => ({
+    url: image.url,
+    width: image.width,
+    height: image.height,
+    isPadded: image.with_padding === 1
+  }))
+
+  const firstFrame = canShowPreview
+    ? fromApiImageList(apiVideo.first_frame ?? [])
+    : undefined
+
+  const dimensions =
+    Attach.largestImage(images.filter((image) => !image.isPadded)) ??
+    Attach.largestImage(images) ??
+    Attach.largestImage(firstFrame ?? []) ??
+    (apiVideo.width && apiVideo.height
+      ? { width: apiVideo.width, height: apiVideo.height }
+      : undefined)
+
+  return {
+    kind: 'Video',
+    id: apiVideo.id,
+    ownerId: Peer.resolveOwnerId(apiVideo.owner_id),
+    accessKey: apiVideo.access_key,
+    title: apiVideo.title ?? restriction?.title ?? '',
+    duration: apiVideo.duration ?? 0,
+    cover: isNonEmptyArray(images) ? images : undefined,
+    firstFrame,
+    width: dimensions?.width ?? 640,
+    height: dimensions?.height ?? 360,
+    playerUrl: apiVideo.player,
+    restriction: restriction && {
+      title: restriction.title,
+      text: restriction.text,
+      canPlay: restriction.can_play === 1,
+      canPreview: restriction.can_preview === 1,
+      blur: restriction.blur === 1,
+      iconName: restriction.icon_name,
+      playButtonTitle: restriction.button?.action === 'play'
+        ? restriction.button.title
+        : undefined
+    }
+  }
+}
+
+function fromApiAttachGif(apiDoc: DocsDoc): Attach.Gif | undefined {
+  if (apiDoc.type !== 3) {
+    return
+  }
+
+  const previewSizes = fromApiImageSizes(
+    apiDoc.preview?.photo?.sizes?.map(({ type, src, width, height }) => ({
+      type,
+      url: src,
+      width,
+      height
+    })) ?? []
+  )
+
+  const video = apiDoc.preview?.video
+  if (!video?.src && !apiDoc.url) {
+    return
+  }
+
+  const dimensions =
+    video ??
+    Attach.largestImage(Attach.imagesByType(previewSizes, Attach.DOC_PROPORTIONAL_SIZES)) ??
+    Attach.largestImage([...previewSizes.values()])
+
+  return {
+    kind: 'Gif',
+    id: apiDoc.id,
+    ownerId: Peer.resolveOwnerId(apiDoc.owner_id, true),
+    accessKey: apiDoc.access_key,
+    title: apiDoc.title,
+    size: apiDoc.size,
+    url: apiDoc.url,
+    videoUrl: video?.src,
+    previewSizes,
+    width: dimensions?.width ?? 320,
+    height: dimensions?.height ?? 240
   }
 }
 

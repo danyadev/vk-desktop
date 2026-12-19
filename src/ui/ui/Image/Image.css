@@ -1,7 +1,6 @@
 .Image {
   position: relative;
-  /* z-index: 1 из .Image__img внезапно перекрывает другие относительные/абсолютные элементы интерфейса над ним */
-  z-index: 0;
+  isolation: isolate;
 }
 
 /* Добавляем практически прозрачную обводку внутри картинки, */
@@ -10,10 +9,17 @@
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 1;
   border: 1px solid rgb(255 255 255 / 0.06);
   border-radius: inherit;
   pointer-events: none;
+}
+
+.Image--withoutBorder::after {
+  content: none;
+}
+
+.Image--retryable {
+  cursor: pointer;
 }
 
 .Image__img,
@@ -26,7 +32,14 @@
 
 .Image__img {
   position: relative;
-  z-index: 1;
+}
+
+.Image--fit-contain .Image__img {
+  object-fit: contain;
+}
+
+.Image--fit-cover :is(.Image__img, .Image__previewImg) {
+  object-fit: cover;
 }
 
 .Image--loading .Image__img {
@@ -46,6 +59,10 @@
 .Image__previewImg {
   object-fit: contain;
   filter: blur(8px) opacity(0.9);
+}
+
+.Image--withoutPreviewBlur .Image__previewImg {
+  filter: none;
 }
 
 .Image__reloadButton {

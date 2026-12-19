@@ -13,11 +13,11 @@ type Props = {
 }
 
 export const Avatar = defineComponent<Props>((props) => {
-  const isDense = usePixelDensity()
+  const pixelDensity = usePixelDensity()
   const isImageFailed = shallowRef(false)
 
   const src = computed(() => {
-    const screenSize = isDense.value ? props.size * 2 : props.size
+    const screenSize = props.size * pixelDensity.value
     if (screenSize > 100 && props.peer.kind !== 'Chat' && props.peer.photo200) {
       return props.peer.photo200
     }

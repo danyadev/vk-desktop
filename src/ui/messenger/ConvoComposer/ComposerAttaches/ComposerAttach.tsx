@@ -1,5 +1,7 @@
 import { defineComponent } from 'vue'
 import { useServices } from 'services'
+import * as Attach from 'model/Attach'
+import { usePixelDensity } from 'hooks'
 import { ComposerAttachCard } from './ComposerAttachCard'
 import { ComposerAttachPhoto } from './ComposerAttachPhoto'
 import { AttachPreview } from 'ui/messenger/ConvoComposer/useComposerAttaches'
@@ -23,6 +25,7 @@ type Props = {
 
 export const ComposerAttach = defineComponent<Props>((props) => {
   const { lang } = useServices()
+  const pixelDensity = usePixelDensity()
 
   const renderContent = () => {
     const { preview } = props
@@ -34,6 +37,19 @@ export const ComposerAttach = defineComponent<Props>((props) => {
     switch (attach.kind) {
       case 'Photo':
         return <ComposerAttachPhoto photo={attach} />
+
+      case 'Video':
+      case 'Gif':
+        return (
+          <ComposerAttachCard
+            image={Attach.selectMediaImage(attach, 32 * pixelDensity.value, 'cover')?.url}
+            icon={<Icon24Info />}
+            title={attach.kind === 'Video'
+              ? lang.usePlural('me_message_attach_video', 1)
+              : lang.usePlural('me_message_attach_gif', 1)}
+            subtitle={attach.title}
+          />
+        )
 
       case 'Link':
         return (
@@ -66,7 +82,10 @@ export const ComposerAttach = defineComponent<Props>((props) => {
       case 'Sticker':
         return (
           <ComposerAttachCard
-            image={attach.imagesWithBackground?.[0]?.url ?? attach.images?.[0]?.url}
+            image={Attach.selectImage(
+              attach.imagesWithBackground ?? attach.images ?? [],
+              32 * pixelDensity.value
+            )?.url}
             icon={<Icon24Info />}
             title={lang.use('me_message_attach_sticker')}
           />

@@ -1,7 +1,7 @@
 import { defineComponent, onUnmounted } from 'vue'
 import * as Attach from 'model/Attach'
 import * as ConvoDraft from 'model/ConvoDraft'
-import { useGlobalModal } from 'hooks'
+import { useGlobalModal, usePixelDensity } from 'hooks'
 import './ComposerAttachPhoto.css'
 
 type Props =
@@ -10,6 +10,7 @@ type Props =
 
 export const ComposerAttachPhoto = defineComponent<Props>((props) => {
   const { photoViewerModal } = useGlobalModal()
+  const pixelDensity = usePixelDensity()
   const objectUrl = props.uploadingPhoto
     ? URL.createObjectURL(props.uploadingPhoto.file)
     : undefined
@@ -20,12 +21,14 @@ export const ComposerAttachPhoto = defineComponent<Props>((props) => {
 
   return () => {
     const { photo } = props
-    const src = photo ? photo.sizes.get('x')?.url ?? photo.image.url : objectUrl
+    const url = photo
+      ? Attach.selectMediaImage(photo, 100 * pixelDensity.value, 'cover')?.url
+      : objectUrl
 
     return (
       <img
         class={['ComposerAttachPhoto', photo && 'ComposerAttachPhoto--clickable']}
-        src={src}
+        src={url}
         onClick={() => photo && photoViewerModal.open({ url: photo.image.url })}
       />
     )

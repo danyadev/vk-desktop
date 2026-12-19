@@ -5,7 +5,7 @@ import { Flatten, isObject, NonEmptyArray, typeguard } from 'misc/utils'
 
 export type Attaches = {
   sticker?: Sticker
-  photos?: NonEmptyArray<Photo>
+  media?: NonEmptyArray<Media>
   links?: NonEmptyArray<Link>
   voice?: Voice
   wall?: Wall
@@ -30,6 +30,45 @@ export type Photo = {
   accessKey?: string
   image: Image
   sizes: ImageSizes
+}
+
+export type Media = Photo | Video | Gif
+
+export type Video = {
+  kind: 'Video'
+  id: number
+  ownerId: Peer.OwnerId
+  accessKey?: string
+  title: string
+  duration: number
+  cover: VideoImageList | undefined
+  firstFrame: ImageList | undefined
+  width: number
+  height: number
+  playerUrl?: string
+  restriction?: {
+    title: string
+    text?: string
+    canPlay: boolean
+    canPreview: boolean
+    blur: boolean
+    iconName?: string
+    playButtonTitle?: string
+  }
+}
+
+export type Gif = {
+  kind: 'Gif'
+  id: number
+  ownerId: Peer.OwnerId | Peer.FakeOwnerId
+  accessKey?: string
+  title: string
+  size: number
+  url?: string
+  videoUrl?: string
+  previewSizes: ImageSizes
+  width: number
+  height: number
 }
 
 export type Link = {
@@ -80,22 +119,39 @@ type Image = {
   height: number
 }
 
+export type VideoImage = Image & {
+  isPadded?: boolean
+}
+
 export type ImageList = NonEmptyArray<Image>
+export type VideoImageList = NonEmptyArray<VideoImage>
 
-export type ImageSize =
-  | 's' // сторона <= 75px
-  | 'm' // сторона <= 130px
-  | 'x' // сторона <= 604px
-  | 'y' // сторона <= 807px
-  | 'z' // размер <= 1080x1024px
-  | 'w' // размер <= 2560x2048px
-  | 'o' // кроп со стороной <= 130px; для preview документа - оригинальный размер
-  | 'p' // кроп со стороной <= 200px
-  | 'q' // кроп со стороной <= 320px
-  | 'r' // кроп со стороной <= 510px
-  | 'k' // ровно 1074x480px
-  | 'l' // ровно 537x240px
+export type PhotoImageSize =
+  | 's' // вписывается в 75x75px
+  | 'm' // вписывается в 130x130px
+  | 'x' // вписывается в 604x604px
+  | 'y' // вписывается в 807x807px
+  | 'z' // вписывается в 1280x1080px
+  | 'w' // вписывается в 2560x2160px
+  | 'base' // максимальный размер
+  | 'o' // кроп шириной до 130px
+  | 'p' // кроп шириной до 200px
+  | 'q' // кроп шириной до 320px
+  | 'r' // кроп шириной до 510px
+  | 'k' // превью ссылки 1074x480px
+  | 'l' // превью ссылки 537x240px
 
+export type DocImageSize =
+  | 'd' // вписывается в 192x192px
+  | 'i' // вписывается в 288x288px
+  | 'x' // вписывается в 604x604px
+  | 'y' // вписывается в 807x807px
+  | 'z' // вписывается в 1280x1280px
+  | 'o' // исходный размер превью
+  | 's' // вписывается в 100x75px с возможным кропом
+  | 'm' // вписывается в 130x100px с возможным кропом
+
+export type ImageSize = PhotoImageSize | DocImageSize
 export type ImageSizes = Map<ImageSize, Image>
 
 export function kindsCount(attaches: Attaches): number {
@@ -120,6 +176,10 @@ export function id(attach: SingleAttach): string {
   switch (attach.kind) {
     case 'Photo':
       return `photo${attach.ownerId}_${attach.id}` + optionalAccessKey(attach.accessKey)
+    case 'Video':
+      return `video${attach.ownerId}_${attach.id}` + optionalAccessKey(attach.accessKey)
+    case 'Gif':
+      return `doc${attach.ownerId}_${attach.id}` + optionalAccessKey(attach.accessKey)
     case 'Wall':
       return `wall${attach.ownerId}_${attach.id}` + optionalAccessKey(attach.accessKey)
     case 'Voice':
@@ -206,6 +266,16 @@ export function preview(attach: Attach, lang: ILang.Lang): string {
 
     switch (firstAttach.kind) {
       case 'Photo':
+      case 'Video':
+      case 'Gif': {
+        if (attach.some((item) => item.kind !== firstAttach.kind)) {
+          return lang.usePlural('me_message_attach_media', attach.length)
+        }
+
+        const lowerCaseName = firstAttach.kind.toLowerCase() as Lowercase<typeof firstAttach.kind>
+        return lang.usePlural(`me_message_attach_${lowerCaseName}`, attach.length)
+      }
+
       case 'Link': {
         const lowerCaseName = firstAttach.kind.toLowerCase() as Lowercase<typeof firstAttach.kind>
         return lang.usePlural(`me_message_attach_${lowerCaseName}`, attach.length)
@@ -299,10 +369,12 @@ export function copy(attaches: Attaches): Attaches {
 export function add(attaches: Attaches, attach: SingleAttach) {
   switch (attach.kind) {
     case 'Photo':
-      if (attaches.photos) {
-        attaches.photos.push(attach)
+    case 'Video':
+    case 'Gif':
+      if (attaches.media) {
+        attaches.media.push(attach)
       } else {
-        attaches.photos = [attach]
+        attaches.media = [attach]
       }
       break
 
@@ -338,20 +410,22 @@ export function add(attaches: Attaches, attach: SingleAttach) {
 
 export function remove(attaches: Attaches, attach: SingleAttach) {
   switch (attach.kind) {
-    case 'Photo': {
-      if (!attaches.photos) {
+    case 'Photo':
+    case 'Video':
+    case 'Gif': {
+      if (!attaches.media) {
         break
       }
 
-      const index = attaches.photos.indexOf(attach)
+      const index = attaches.media.indexOf(attach)
       if (index === -1) {
         break
       }
 
-      if (attaches.photos.length === 1) {
-        delete attaches.photos
+      if (attaches.media.length === 1) {
+        delete attaches.media
       } else {
-        attaches.photos.splice(index, 1)
+        attaches.media.splice(index, 1)
       }
       break
     }
@@ -402,4 +476,107 @@ export function remove(attaches: Attaches, attach: SingleAttach) {
       break
     }
   }
+}
+
+export const PHOTO_PROPORTIONAL_SIZES: PhotoImageSize[] = [
+  'base',
+  'w',
+  'z',
+  'y',
+  'x',
+  'm',
+  's'
+]
+
+export const DOC_PROPORTIONAL_SIZES: DocImageSize[] = [
+  'o',
+  'z',
+  'y',
+  'x',
+  'i',
+  'd'
+]
+
+type ImageTargetSize =
+  | number
+  | { width: number, height?: number }
+  | { width?: number, height: number }
+
+export function selectImage(
+  images: Image[],
+  size: ImageTargetSize,
+  fit: 'contain' | 'cover' = 'contain'
+): Image | undefined {
+  const { width = 0, height = 0 } = typeof size === 'number'
+    ? { width: size, height: size }
+    : size
+  const candidates = images
+    .filter((image) => image.width > 0 && image.height > 0)
+    .map((image) => {
+      const widthScale = width / image.width
+      const heightScale = height / image.height
+      const scale = fit === 'contain' && width && height
+        ? Math.min(widthScale, heightScale)
+        : Math.max(widthScale, heightScale)
+
+      return { image, scale }
+    })
+    .sort((a, b) => b.scale - a.scale)
+
+  return (
+    candidates.find(({ scale }) => scale <= 1)?.image ??
+    candidates.at(-1)?.image ??
+    images[0]
+  )
+}
+
+export function selectMediaImage(
+  media: Media,
+  size: ImageTargetSize,
+  fit: 'contain' | 'cover' = 'contain'
+): Image | undefined {
+  const groups = mediaImageGroups(media)
+
+  for (const images of groups) {
+    const image = selectImage(images, size, fit)
+    if (image && image.width > 0 && image.height > 0) return image
+  }
+
+  return groups.flat().find((image) => image.url)
+}
+
+function mediaImageGroups(media: Media): Image[][] {
+  switch (media.kind) {
+    case 'Photo':
+      return [
+        imagesByType(media.sizes, PHOTO_PROPORTIONAL_SIZES),
+        [...media.sizes.values()]
+      ]
+
+    case 'Gif':
+      return [
+        imagesByType(media.previewSizes, DOC_PROPORTIONAL_SIZES),
+        [...media.previewSizes.values()]
+      ]
+
+    case 'Video':
+      return [
+        media.cover?.filter((image) => !image.isPadded) ?? [],
+        media.cover ?? [],
+        media.firstFrame ?? []
+      ]
+  }
+}
+
+export function imagesByType(
+  sizes: ImageSizes,
+  sizeTypes: ImageSize[]
+): Image[] {
+  return sizeTypes
+    .map((type) => sizes.get(type))
+    .filter((image): image is Image => image !== undefined)
+}
+
+export function largestImage(images: Image[]): Image | undefined {
+  return images.sort((a, b) => b.width * b.height - a.width * a.height)[0]
 }

@@ -28,7 +28,9 @@ const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
   'messages.unpinConversation',
   'messages.getMessageReadPeers',
   'messages.markAsPlayed',
-  'messages.recogniseAudioMessage'
+  'messages.recogniseAudioMessage',
+  'docs.add',
+  'docs.delete'
 ]
 
 type RetryState = {
