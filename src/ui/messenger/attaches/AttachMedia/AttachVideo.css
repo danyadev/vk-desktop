@@ -1,4 +1,4 @@
-.AttachVideo--restricted {
+.AttachVideo.AttachVideo--restricted {
   background: var(--vkd--color_background_attach_placeholder);
   color: var(--vkui--color_text_subhead);
 }

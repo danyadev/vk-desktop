@@ -1,10 +1,11 @@
-import { defineComponent, shallowRef, watch } from 'vue'
+import { computed, defineComponent, shallowRef, watch } from 'vue'
 import { useServices } from 'services'
 import * as Attach from 'model/Attach'
 import { useInView, useViewer } from 'hooks'
 import { ButtonIcon } from 'ui/ui/ButtonIcon/ButtonIcon'
 import { Image } from 'ui/ui/Image/Image'
-import { Icon24AddCircleOutline, Icon24CheckOutline, Icon24Play } from 'assets/icons'
+import { Spinner } from 'ui/ui/Spinner/Spinner'
+import { Icon24AddCircleOutline, Icon24CheckOutline, Icon24DownloadOutline, Icon24Play } from 'assets/icons'
 import './AttachGif.css'
 
 type Props = {
@@ -16,16 +17,54 @@ type Props = {
   isOnlyMedia: boolean
 }
 
+type PlaybackState = 'paused' | 'loading' | 'playing' | 'failed'
+
 export const AttachGif = defineComponent<Props>((props) => {
   const { api, lang } = useServices()
   const viewer = useViewer()
   const { ref, inView } = useInView(0.25)
-  const isPlaying = shallowRef(false)
+  const playbackState = shallowRef<PlaybackState>('paused')
+  const useGifFile = shallowRef(false)
   const isSaving = shallowRef(false)
   const savedId = shallowRef<number>()
 
-  watch([inView, () => props.isOnlyMedia], ([visible, isOnlyAttach]) => {
-    isPlaying.value = visible && isOnlyAttach
+  const isPlaybackActive = computed(() => (
+    playbackState.value === 'loading' ||
+    playbackState.value === 'playing'
+  ))
+
+  const togglePlayback = () => {
+    if (playbackState.value === 'failed') {
+      useGifFile.value = false
+    }
+    playbackState.value = isPlaybackActive.value ? 'paused' : 'loading'
+  }
+
+  const updatePlaybackState = (state: PlaybackState) => {
+    if (isPlaybackActive.value) {
+      playbackState.value = state
+    }
+  }
+
+  const handleVideoError = () => {
+    if (props.gif.url) {
+      useGifFile.value = true
+      playbackState.value = 'loading'
+    } else {
+      playbackState.value = 'failed'
+    }
+  }
+
+  watch([inView, () => props.isOnlyMedia], ([visible, isOnlyMedia]) => {
+    if (playbackState.value === 'failed') return
+
+    if (visible && isOnlyMedia) {
+      if (!isPlaybackActive.value) {
+        playbackState.value = 'loading'
+      }
+    } else {
+      playbackState.value = 'paused'
+    }
   })
 
   const toggleSave = async (event: MouseEvent) => {
@@ -57,44 +96,55 @@ export const AttachGif = defineComponent<Props>((props) => {
 
   return () => {
     const { gif } = props
-    const imageSrc = isPlaying.value && !gif.videoUrl
-      ? gif.url ?? props.poster
-      : props.poster
+    const videoUrl = useGifFile.value ? undefined : gif.videoUrl
+    const imageSrc = (isPlaybackActive.value && !videoUrl && gif.url) || props.poster
 
     return (
       <div
         ref={ref}
         class={['AttachMedia__item AttachGif', {
-          'AttachGif--playing': isPlaying.value
+          'AttachGif--playing': playbackState.value === 'playing'
         }]}
-        onClick={() => (isPlaying.value = !isPlaying.value)}
+        onClick={togglePlayback}
       >
-        {isPlaying.value && gif.videoUrl ? (
+        {isPlaybackActive.value && videoUrl ? (
           <video
             class="AttachMedia__content"
-            src={gif.videoUrl}
+            src={videoUrl}
             poster={props.poster}
             muted
             autoplay
             loop
-            playsinline
-            preload="none"
-            onError={() => (isPlaying.value = false)}
+            onPlaying={() => updatePlaybackState('playing')}
+            onWaiting={() => updatePlaybackState('loading')}
+            onError={handleVideoError}
           />
         ) : imageSrc && (
           <Image
-            key={imageSrc}
             class="AttachMedia__content"
             src={imageSrc}
-            previewSrc={props.previewSrc}
+            previewSrc={(isPlaybackActive.value && props.poster) || props.previewSrc}
             width={props.width}
             height={props.height}
             fit="contain"
+            withoutPreviewBlur={isPlaybackActive.value && !!props.poster}
             withoutBorder
+            withoutRetry
+            onLoad={isPlaybackActive.value ? () => updatePlaybackState('playing') : undefined}
+            onError={isPlaybackActive.value ? () => updatePlaybackState('failed') : undefined}
           />
         )}
 
-        {!isPlaying.value && <span class="AttachMedia__play"><Icon24Play /></span>}
+        {playbackState.value !== 'playing' && (
+          <span class="AttachMedia__play">
+            {playbackState.value === 'loading'
+              ? <Spinner size="regular" color="inherit" />
+              : playbackState.value === 'failed'
+                ? <Icon24DownloadOutline />
+                : <Icon24Play />}
+          </span>
+        )}
+
         <span class="AttachMedia__meta">
           {[
             lang.usePlural('me_message_attach_gif', 1),

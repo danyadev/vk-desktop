@@ -106,7 +106,7 @@ const AttachVideoRestriction = defineComponent<RestrictionProps>((props) => {
           <span class="AttachVideo__restrictionTitle">
             {restriction.title}
           </span>
-          {isOnlyMedia && restriction.text !== restriction.title && (
+          {isOnlyMedia && restriction.text && restriction.text !== restriction.title && (
             <span class="AttachVideo__restrictionText">{restriction.text}</span>
           )}
           {isOnlyMedia && playButtonTitle && (

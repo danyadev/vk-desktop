@@ -10,6 +10,7 @@ type ImageProps = Omit<ImgHTMLAttributes, 'class'> & {
   width: number
   height: number
   fit?: 'scale-down' | 'contain' | 'cover'
+  withoutPreviewBlur?: boolean
   withoutBorder?: boolean
   withoutRetry?: boolean
   class?: ClassName
@@ -48,6 +49,7 @@ export const Image = defineComponent<ImageProps>((props, { attrs }) => {
         !isLoaded.value && 'Image--loading',
         isFailed.value && !props.withoutRetry && 'Image--retryable',
         props.fit && `Image--fit-${props.fit}`,
+        props.withoutPreviewBlur && 'Image--withoutPreviewBlur',
         props.withoutBorder && 'Image--withoutBorder',
         props.class
       ]}
@@ -101,7 +103,7 @@ export const Image = defineComponent<ImageProps>((props, { attrs }) => {
     </div>
   )
 }, {
-  props: ['src', 'previewSrc', 'width', 'height', 'fit', 'withoutBorder', 'withoutRetry', 'class'],
+  props: ['src', 'previewSrc', 'width', 'height', 'fit', 'withoutPreviewBlur', 'withoutBorder', 'withoutRetry', 'class'],
   inheritAttrs: false
 })
 

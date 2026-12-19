@@ -61,6 +61,10 @@
   filter: blur(8px) opacity(0.9);
 }
 
+.Image--withoutPreviewBlur .Image__previewImg {
+  filter: none;
+}
+
 .Image__reloadButton {
   padding: 8px;
   color: var(--vkui--color_text_contrast);
