@@ -54,7 +54,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  background: var(--vkui--color_background_content);
+  background: var(--vkd--color_background_attach_placeholder);
   color: var(--vkui--color_text_subhead);
   padding: 12px;
   gap: 8px;

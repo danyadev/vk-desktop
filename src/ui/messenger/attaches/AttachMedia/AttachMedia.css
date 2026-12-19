@@ -106,7 +106,8 @@
 }
 
 .AttachMedia__video--restricted {
-  background: var(--vkui--color_background_secondary);
+  background: var(--vkd--color_background_attach_placeholder);
+  color: var(--vkui--color_text_subhead);
 }
 
 .AttachMedia__image--blurred {
@@ -120,10 +121,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   padding: 8px;
   text-align: center;
-  color: var(--vkui--color_text_secondary);
 }
 
 .AttachMedia__restriction--withPreview {
@@ -138,9 +138,6 @@
 .AttachMedia__restrictionTitle {
   font-size: 13px;
   line-height: 16px;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
 }
 

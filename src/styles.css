@@ -77,12 +77,14 @@ img, svg {
   --vkd--color_background_message_out: #cce4ff;
   --vkd--color_background_message: #fff;
   --vkd--color_background_composer: #fff;
+  --vkd--color_background_attach_placeholder: var(--vkui--color_background);
 }
 
 [data-scheme='vkui-dark'], [data-scheme='vkcom-dark'] {
   --vkd--color_background_message_out: #454647;
   --vkd--color_background_message: #333;
   --vkd--color_background_composer: #292929;
+  --vkd--color_background_attach_placeholder: var(--vkui--color_background_content);
 }
 
 [data-scheme='vkui-dark'] {

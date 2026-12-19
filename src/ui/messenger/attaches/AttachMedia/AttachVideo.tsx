@@ -63,7 +63,7 @@ export const AttachVideo = defineComponent<Props>((props) => {
             <span class="AttachMedia__restrictionTitle">
               {restriction.title}
             </span>
-            {props.isOnlyMedia && restriction.text && (
+            {props.isOnlyMedia && restriction.text && restriction.text !== restriction.title && (
               <span class="AttachMedia__restrictionText">
                 {restriction.text}
               </span>
