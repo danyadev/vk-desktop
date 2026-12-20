@@ -1,10 +1,7 @@
 .FocusVisible {
   display: none;
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  right: 0;
+  inset: 0;
   border-radius: inherit;
   box-shadow: 0 0 0 2px var(--vkui--color_stroke_accent);
   user-select: none;
@@ -22,10 +19,7 @@
 }
 
 .FocusVisible--outside {
-  top: 0;
-  left: -2px;
-  bottom: 0;
-  right: -2px;
+  inset: 0 -2px;
   animation: animation-focus-visible-outside var(--fastTransition) ease-in-out forwards;
   will-change: top, left, bottom, right;
 }
@@ -39,10 +33,7 @@
 @keyframes animation-focus-visible-outside {
   100% {
     opacity: 1;
-    top: -2px;
-    left: -4px;
-    bottom: -2px;
-    right: -4px;
+    inset: -2px -4px;
     will-change: auto;
   }
 }

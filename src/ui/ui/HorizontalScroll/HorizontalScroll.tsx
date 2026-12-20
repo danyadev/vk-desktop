@@ -77,7 +77,7 @@ export const HorizontalScroll = defineComponent<Props>((props, { slots }) => {
         class={['HorizontalScroll__in', props.innerClass]}
         ref={$innerElement}
         onWheelPassive={onWheel}
-        onScrollPassive={onScroll}
+        onScroll={onScroll}
       >
         {slots.default?.()}
       </div>

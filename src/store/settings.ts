@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { JsonStorage, LocalStorageBackend } from 'store/Storage'
 import { Locale } from 'lang/dictionaries'
 
-export type Settings = {
+type Settings = {
   lang: Locale
   deleteMessageForAllPreference: boolean
 }

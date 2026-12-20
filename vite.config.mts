@@ -1,11 +1,12 @@
 /// <reference types="vitest/config" />
 import vueJsx from '@vitejs/plugin-vue-jsx'
-import { defineConfig, UserConfig } from 'vite'
+import { defineConfig, type UserConfig } from 'vite'
 import electron from 'vite-plugin-electron'
 import electronRenderer from 'vite-plugin-electron-renderer'
-import { collectUnusedCssVariables } from './build/collectUnusedCssVariables'
-import { svgLoader } from './build/svgLoader'
+import { collectUnusedCssVariables } from './build/collectUnusedCssVariables.mts'
+import { svgLoader } from './build/svgLoader.mts'
 
+// eslint-disable-next-line import-x/no-unused-modules
 export default defineConfig(async ({ mode }) => ({
   build: {
     target: ['chrome108', 'node16'],
@@ -27,15 +28,19 @@ export default defineConfig(async ({ mode }) => ({
     vueJsx({
       include: /\.tsx$/
     }),
-    svgLoader({
-      defaultImport: 'component'
-    }),
+    svgLoader(),
     electron({
       entry: 'main-process/index.ts',
       vite: {
         build: {
+          target: 'node16',
           outDir: 'app',
-          reportCompressedSize: false
+          reportCompressedSize: false,
+          rolldownOptions: {
+            output: {
+              codeSplitting: false
+            }
+          }
         }
       }
     }),
@@ -44,7 +49,7 @@ export default defineConfig(async ({ mode }) => ({
   css: {
     transformer: mode === 'production' ? 'lightningcss' : undefined,
     lightningcss: {
-      unusedSymbols: mode === 'production' ? await collectUnusedCssVariables(mode) : undefined
+      unusedSymbols: mode === 'production' ? await collectUnusedCssVariables() : undefined
     }
   },
   test: {

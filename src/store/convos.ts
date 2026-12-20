@@ -16,7 +16,7 @@ export type ViewportPosition = {
   offset: number
 }
 
-export type NavigationRequest =
+type NavigationRequest =
   | {
       kind: 'Message'
       cmid: Message.Cmid

@@ -1,5 +1,4 @@
-/* stylelint-disable */
-/* Этот файл сгенерирован с помощью scripts/generateSchemes.mjs */
+/* Этот файл сгенерирован с помощью scripts/generateVKUISchemes.mjs */
 [data-scheme="vkcom-light"] {
   --vkui--theme_name: vkCom;
   --vkui--theme_name_base: vkCom;
@@ -12,10 +11,14 @@
   --vkui--elevation2: 0px 4px 8px rgba(0, 0, 0, 0.04), 0px 0px 4px rgba(0, 0, 0, 0.06);
   --vkui--elevation3: 0px 0px 2px rgba(0, 0, 0, 0.08), 0px 4px 16px rgba(0, 0, 0, 0.08);
   --vkui--elevation4: 0px 0px 8px rgba(0, 0, 0, 0.12), 0px 16px 16px rgba(0, 0, 0, 0.16);
+  --vkui--blur_s: 8px;
   --vkui--blur_m: 16px;
+  --vkui--blur_l: 32px;
+  --vkui--blur_x_l: 64px;
   --vkui--font_family_fallbacks: -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Geneva, "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans Cherokee", "Noto Sans Devanagari", "Noto Sans Ethiopic", "Noto Sans Georgian", "Noto Sans Hebrew", "Noto Sans Kannada", "Noto Sans Khmer", "Noto Sans Lao", "Noto Sans Osmanya", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", arial, Tahoma, verdana, sans-serif;
   --vkui--font_family_accent: "VK Sans Display", "VK Sans Display Faux", -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Geneva, "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans Cherokee", "Noto Sans Devanagari", "Noto Sans Ethiopic", "Noto Sans Georgian", "Noto Sans Hebrew", "Noto Sans Kannada", "Noto Sans Khmer", "Noto Sans Lao", "Noto Sans Osmanya", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", arial, Tahoma, verdana, sans-serif;
   --vkui--font_family_base: -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Geneva, "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans Cherokee", "Noto Sans Devanagari", "Noto Sans Ethiopic", "Noto Sans Georgian", "Noto Sans Hebrew", "Noto Sans Kannada", "Noto Sans Khmer", "Noto Sans Lao", "Noto Sans Osmanya", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", arial, Tahoma, verdana, sans-serif;
+  --vkui--font_family_mono: "JetBrains Mono", Monaco, Consolas, monospace;
   --vkui--font_weight_accent1: 600;
   --vkui--font_weight_accent2: 500;
   --vkui--font_weight_accent3: 400;
@@ -332,6 +335,8 @@
   --vkui--spacing_size_2xl: 16px;
   --vkui--spacing_size_3xl: 20px;
   --vkui--spacing_size_4xl: 24px;
+  --vkui--spacing_size_5xl: 32px;
+  --vkui--spacing_size_6xl: 40px;
   --vkui--animation_duration_l: 0.4s;
   --vkui--animation_duration_m: 0.2s;
   --vkui--animation_duration_s: 0.1s;
@@ -620,15 +625,15 @@
   --vkui--color_accent_secondary: #3f8ae0;
   --vkui--color_accent_secondary--hover: #3C85D9;
   --vkui--color_accent_secondary--active: #3A80D3;
-  --vkui--color_overlay_primary: rgba(0, 0, 0, 0.40);
-  --vkui--color_overlay_primary--hover: rgba(0, 0, 0, 0.44);
-  --vkui--color_overlay_primary--active: rgba(0, 0, 0, 0.48);
-  --vkui--color_overlay_secondary: rgba(44, 45, 46, 0.5);
-  --vkui--color_overlay_secondary--hover: rgba(44, 45, 46, 0.54);
-  --vkui--color_overlay_secondary--active: rgba(44, 45, 46, 0.58);
-  --vkui--color_avatar_overlay: rgba(0, 0, 0, 0.60);
-  --vkui--color_avatar_overlay--hover: rgba(0, 0, 0, 0.64);
-  --vkui--color_avatar_overlay--active: rgba(0, 0, 0, 0.68);
+  --vkui--color_overlay_primary: rgba(44, 45, 46, 0.5);
+  --vkui--color_overlay_primary--hover: rgba(44, 45, 46, 0.54);
+  --vkui--color_overlay_primary--active: rgba(44, 45, 46, 0.58);
+  --vkui--color_overlay_secondary: rgba(44, 45, 46, 0.33);
+  --vkui--color_overlay_secondary--hover: rgba(44, 45, 46, 0.37);
+  --vkui--color_overlay_secondary--active: rgba(44, 45, 46, 0.41000000000000003);
+  --vkui--color_avatar_overlay: rgba(25, 26, 26, 0.7);
+  --vkui--color_avatar_overlay--hover: rgba(25, 26, 26, 0.74);
+  --vkui--color_avatar_overlay--active: rgba(25, 26, 26, 0.78);
   --vkui--color_avatar_overlay_inverse_alpha: rgba(255, 255, 255, 0.85);
   --vkui--color_avatar_overlay_inverse_alpha--hover: rgba(255, 255, 255, 0.89);
   --vkui--color_avatar_overlay_inverse_alpha--active: rgba(255, 255, 255, 0.93);

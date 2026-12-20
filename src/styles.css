@@ -49,7 +49,7 @@ img, svg {
 }
 
 :root {
-  --fontFamily: 'BlinkMacSystemFont', 'Roboto VK';
+  --fontFamily: 'BlinkMacSystemFont', 'Roboto VK', sans-serif;
   --fontSize: 14px;
   --lineHeight: 18px;
   --font: var(--fontSize) / var(--lineHeight) var(--fontFamily);
@@ -78,6 +78,11 @@ img, svg {
   --vkd--color_background_message: #fff;
   --vkd--color_background_composer: #fff;
   --vkd--color_background_attach_placeholder: var(--vkui--color_background);
+
+  /* Сохраняем нейтральное затемнение поверх контента */
+  --vkui--color_overlay_primary: rgb(0 0 0 / 0.4);
+  --vkui--color_overlay_primary--hover: rgb(0 0 0 / 0.44);
+  --vkui--color_overlay_primary--active: rgb(0 0 0 / 0.48);
 }
 
 [data-scheme='vkui-dark'], [data-scheme='vkcom-dark'] {

@@ -18,7 +18,7 @@ export type MediaLayoutItem = LayoutItem & {
   estimatedSize: { width: number, height: number }
 }
 
-export type MediaLayoutRow = {
+type MediaLayoutRow = {
   items: MediaLayoutItem[]
   maxHeight: number
 }

@@ -2,8 +2,8 @@
   "productName": "VK Desktop",
   "appId": "ru.danyadev.vkdesktop",
   "artifactName": "VK Desktop ${os} ${arch}.${ext}",
-  "electronVersion": "22.3.27",
   "npmRebuild": false,
+  "publish": null,
   "asar": true,
   "directories": {
     "output": "app"
@@ -38,5 +38,8 @@
       "arch": ["arm64", "x64"]
     },
     "electronLanguages": ["ru", "en"]
+  },
+  "dmg": {
+    "writeUpdateInfo": false
   }
 }

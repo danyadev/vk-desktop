@@ -45,12 +45,16 @@ export const router = createRouter({
   ]
 })
 
+// Vue Router represents routes without params using an empty object type
+// eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type
+type NoParams = Record<never, never>
+
 interface RouteNamedMap {
   NoConvo: RouteRecordInfo<
     'NoConvo',
     '/',
-    Record<never, never>,
-    Record<never, never>
+    NoParams,
+    NoParams
   >
   Convo: RouteRecordInfo<
     'Convo',
@@ -61,8 +65,8 @@ interface RouteNamedMap {
   Auth: RouteRecordInfo<
     'Auth',
     '/auth',
-    Record<never, never>,
-    Record<never, never>
+    NoParams,
+    NoParams
   >
 }
 

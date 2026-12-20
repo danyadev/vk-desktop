@@ -3,7 +3,7 @@ import fsPromises from 'fs/promises'
 import path from 'path'
 import { deserializeJson, serializeJson } from 'misc/jsonSerializer'
 
-export interface StorageBackend {
+interface StorageBackend {
   read(): string | null
   write(value: string): void
 }

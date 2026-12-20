@@ -27,25 +27,25 @@
 }
 
 .Avatar--color-0 {
-  background: radial-gradient(circle at center 0px, #ff6952, #e6404b);
+  background: radial-gradient(circle at center 0, #ff6952, #e6404b);
 }
 
 .Avatar--color-1 {
-  background: radial-gradient(circle at center 0px, #ffb829, #fa7f14);
+  background: radial-gradient(circle at center 0, #ffb829, #fa7f14);
 }
 
 .Avatar--color-2 {
-  background: radial-gradient(circle at center 0px, #ffdc50, #f2b40b);
+  background: radial-gradient(circle at center 0, #ffdc50, #f2b40b);
 }
 
 .Avatar--color-3 {
-  background: radial-gradient(circle at center 0px, #78e070, #46b864);
+  background: radial-gradient(circle at center 0, #78e070, #46b864);
 }
 
 .Avatar--color-4 {
-  background: radial-gradient(circle at center 0px, #78f1fa, #46bddb);
+  background: radial-gradient(circle at center 0, #78f1fa, #46bddb);
 }
 
 .Avatar--color-5 {
-  background: radial-gradient(circle at center 0px, #e664fa, #a73ddb);
+  background: radial-gradient(circle at center 0, #e664fa, #a73ddb);
 }
