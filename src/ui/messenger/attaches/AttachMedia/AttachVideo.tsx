@@ -2,6 +2,7 @@ import { defineComponent } from 'vue'
 import { useServices } from 'services'
 import * as Attach from 'model/Attach'
 import { useModal } from 'hooks'
+import { formatDuration } from 'misc/dateTime'
 import { Modal } from 'ui/modals/parts'
 import { Button } from 'ui/ui/Button/Button'
 import { ButtonBase } from 'ui/ui/ButtonBase/ButtonBase'
@@ -157,13 +158,4 @@ function getRestrictionIcon(name?: string) {
     default:
       return Icon20BlockOutline
   }
-}
-
-function formatDuration(seconds: number) {
-  const minutes = Math.floor(seconds / 60)
-  const remaining = String(seconds % 60).padStart(2, '0')
-
-  return minutes >= 60
-    ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${remaining}`
-    : `${minutes}:${remaining}`
 }

@@ -2,6 +2,7 @@ import { computed, defineComponent, InputEvent, onUnmounted, shallowRef } from '
 import { useServices } from 'services'
 import * as Attach from 'model/Attach'
 import * as Message from 'model/Message'
+import { formatDuration } from 'misc/dateTime'
 import { ButtonIcon } from 'ui/ui/ButtonIcon/ButtonIcon'
 import { Icon16Text, Icon20ChevronUp, Icon32PauseCircle, Icon32PlayCircle } from 'assets/icons'
 import './AttachVoice.css'
@@ -18,7 +19,7 @@ export const AttachVoice = defineComponent<Props>((props) => {
   const isPlaying = shallowRef(false)
   const isDraggingProgress = shallowRef(false)
   const progress = shallowRef(0)
-  const time = shallowRef(formatTime(props.voice.duration))
+  const time = shallowRef(formatDuration(props.voice.duration))
   const showTranscript = shallowRef(false)
   let rAFId = 0
 
@@ -110,7 +111,7 @@ export const AttachVoice = defineComponent<Props>((props) => {
 
   audio.addEventListener('timeupdate', () => {
     const currentTime = audio.currentTime === 0 ? props.voice.duration : audio.currentTime
-    time.value = formatTime(currentTime)
+    time.value = formatDuration(currentTime)
   })
 
   audio.addEventListener('ended', () => {
@@ -182,9 +183,3 @@ export const AttachVoice = defineComponent<Props>((props) => {
 }, {
   props: ['voice', 'message']
 })
-
-const formatTime = (seconds: number) => {
-  const date = new Date()
-  date.setMinutes(0, seconds)
-  return date.getMinutes() + ':' + String(date.getSeconds()).padStart(2, '0')
-}
