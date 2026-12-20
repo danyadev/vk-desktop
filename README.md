@@ -1,69 +1,57 @@
 # VK Desktop
 
-<img width="1154" src="https://github.com/user-attachments/assets/4347a206-fd96-4765-9667-46718cabea05" />
+<img width="1156" height="983" src="https://github.com/user-attachments/assets/d589aef4-579a-4de4-a39a-b5a835032acb" />
 
 ## Скачать VK Desktop
 
 Все версии приложения со списком изменений расположены в
 [разделе релизов](https://github.com/danyadev/vk-desktop/releases).
 
-Поддерживается Windows 7+, macOS 10.13+ (включая arm64) и Linux
+Поддерживаются Windows 7+ (x86 и x64), macOS 10.13+ (Intel и Apple Silicon) и Linux (x64 и ARM64)
 
 ## Как открыть DevTools в приложении
 
 Windows и Linux: `Ctrl + Shift + I`  
-MacOS: `Cmd + Option + I`
+macOS: `Cmd + Option + I`
 
-## Получение логов
+## Если macOS блокирует запуск приложения
 
-__Для версии 1.0.0-alpha логи не генерируются.__
+Приложение распространяется без официальной платной подписи Apple,
+поэтому при первом запуске macOS может показать предупреждение.
 
-* **Windows**: `%appdata%/vk-desktop/logs/`
-* **macOS**: `~/Library/Logs/vk-desktop/`
-* **Linux**: `~/.config/vk-desktop/logs/`
+Разрешить запуск можно в системных настройках:
+«Конфиденциальность и безопасность» → «Всё равно открыть».
 
-## Если не запускается приложение на macOS
+Также можно воспользоваться следующей командой в Терминале:
 
-Это связано с тем, что приложение не было подписано, потому что это стоит 100$ в год.
-
-Чтобы разрешить запуск, нужно вызвать эту команду в консоли:
 ```bash
-xattr -r -d com.apple.quarantine /Applications/VK\ Desktop.app
+xattr -rd com.apple.quarantine "/Applications/VK Desktop.app"
 ```
 
 ## Сборка приложения
 
-У вас должен быть установлен [Node.js](http://nodejs.org) 22.22.1+ или 24+ и [Git](https://git-scm.com/downloads).
+У вас должен быть установлен [Node.js](http://nodejs.org) 22.22.2+, 24.15.0+ или 26+ и [Git](https://git-scm.com/downloads).
 
 Для установки зависимостей нужен yarn:
 ```bash
-npm i -g yarn
+npm install -g yarn
 ```
 
 Скачайте репозиторий и установите зависимости:
 ```bash
-$ git clone https://github.com/danyadev/vk-desktop.git # Клонирование репозитория
-$ cd vk-desktop # Переход в папку приложения
-$ yarn # Установка всех зависимостей в проекте
+git clone https://github.com/danyadev/vk-desktop.git
+cd vk-desktop
+yarn install
 ```
 
-Если хочется однократно запустить приложение из исходников либо отредактировать исходники,
-то можно запустить режим разработки, в котором все изменения сразу отобразятся в приложении:  
-(этот вариант к тому же гораздо быстрее)
+Для запуска приложения из исходников в режиме разработки:
 ```bash
-$ yarn dev
+yarn dev
 ```
 
-Если вы все-таки хотите собрать приложение:
+Для сборки приложения:
 ```bash
-$ yarn build # Сборка клиента
-
-# Так же можно собрать установщик для Windows:
-$ yarn win-setup64 # Сборка для x64 разрядности
-# Или
-$ yarn win-setup32 # Сборка для x32 (ia32) разрядности
-# Или
-$ yarn win-setup # Сборка для обеих разрядностей
+yarn build
 ```
 
 После сборки все файлы будут находиться в папке `app`.
