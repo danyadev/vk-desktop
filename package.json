@@ -65,9 +65,9 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "user-agent-data-types": "0.4.3",
-    "vite": "8.0.14",
-    "vite-plugin-electron": "1.0.0-beta.13",
-    "vite-plugin-electron-renderer": "1.0.0-beta.9",
-    "vitest": "4.1.7"
+    "vite": "8.4.4",
+    "vite-plugin-electron": "1.2.0",
+    "vite-plugin-electron-renderer": "1.0.0",
+    "vitest": "5.1.2"
   }
 }
