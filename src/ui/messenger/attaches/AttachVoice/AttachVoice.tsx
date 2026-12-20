@@ -24,13 +24,12 @@ export const AttachVoice = defineComponent<Props>((props) => {
 
   const transcriptNotReadyStatus = computed(() => {
     switch (props.voice.transcriptState) {
-      case 'error':
-        return lang.use('me_voice_transcription_error')
-
       case 'not_started':
+        return lang.use('me_voice_transcription_not_started')
       case 'in_progress':
         return lang.use('me_voice_transcription_in_progress')
-
+      case 'error':
+        return lang.use('me_voice_transcription_error')
       case 'done':
         if (!props.voice.transcript) {
           return lang.use('me_voice_transcript_empty')
@@ -41,7 +40,7 @@ export const AttachVoice = defineComponent<Props>((props) => {
   const requestTranscription = async () => {
     const { message, voice } = props
 
-    if (!message?.peerId || !message.cmid) return
+    if (!message?.cmid || message.kind === 'Foreign') return
     if (voice.transcriptState !== 'not_started') return
 
     try {
