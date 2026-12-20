@@ -56,8 +56,8 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.15
-          cache: yarn
+          node-version: 24
+          cache: ${{ matrix.platform != 'win' && 'yarn' || '' }}
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
