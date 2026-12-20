@@ -123,9 +123,9 @@ function scoreLayout(rows: LayoutItem[][], count: number) {
   let score = 0
   let totalHeight = (rows.length - 1) * ITEM_GAP
 
-  const targetHeight = Math.max(
-    TARGET_ROW_HEIGHT,
-    MAX_GRID_HEIGHT / count
+  const targetHeight = Math.min(
+    Math.max(TARGET_ROW_HEIGHT, MAX_GRID_HEIGHT / count),
+    (MAX_GRID_HEIGHT - (rows.length - 1) * ITEM_GAP) / rows.length
   )
 
   for (const row of rows) {
