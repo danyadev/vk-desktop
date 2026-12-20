@@ -37,25 +37,41 @@ export function generateMediaLayout(
     }
   })
 
-  return groupMediaIntoRows(layoutItems).map((row) => {
-    const totalRatio = row.reduce((sum, item) => sum + item.width / item.height, 0)
+  const rows = groupMediaIntoRows(layoutItems).map((items) => ({
+    items,
+    totalRatio: items.reduce((sum, item) => sum + item.width / item.height, 0),
+    gapWidth: (items.length - 1) * ITEM_GAP
+  }))
+
+  const availableHeight = MAX_GRID_HEIGHT - (rows.length - 1) * ITEM_GAP
+
+  const preferredGridWidth = Math.min(
+    MAX_GRID_WIDTH,
+    (availableHeight + rows.reduce((sum, row) => sum + row.gapWidth / row.totalRatio, 0)) /
+    rows.reduce((sum, row) => sum + 1 / row.totalRatio, 0)
+  )
+
+  return rows.map(({ items, totalRatio, gapWidth }) => {
     const preferredHeight = Math.min(
       MAX_ITEM_HEIGHT,
-      row.reduce((sum, item) => sum + item.width, 0) / totalRatio
+      items.reduce((sum, item) => sum + item.width, 0) / totalRatio
     )
 
-    const availableWidth = MAX_GRID_WIDTH - (row.length - 1) * ITEM_GAP
     const maxHeight = Math.max(MIN_ITEM_SIZE, preferredHeight)
-    const estimatedHeight = Math.min(maxHeight, availableWidth / totalRatio)
+    const estimatedHeight = Math.min(maxHeight, (MAX_GRID_WIDTH - gapWidth) / totalRatio)
+    const layoutHeight = Math.min(
+      preferredHeight,
+      Math.max(MIN_ITEM_SIZE, preferredGridWidth - gapWidth) / totalRatio
+    )
 
     return {
       maxHeight,
-      items: row.map((item) => {
+      items: items.map((item) => {
         const ratio = item.width / item.height
 
         return {
           ...item,
-          preferredWidth: preferredHeight * ratio,
+          preferredWidth: layoutHeight * ratio,
           estimatedSize: {
             width: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight * ratio) * pixelDensity),
             height: Math.ceil(Math.max(MIN_ITEM_SIZE, estimatedHeight) * pixelDensity)
