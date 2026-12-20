@@ -384,7 +384,7 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
       case 68: {
         const [eventId, rawPeerId, rawTypingPeerIds, , timestamp] = update
         const peerId = Peer.resolveId(rawPeerId)
-        const durationLeft = Date.now() + TYPING_DURATION - timestamp * 1000
+        const durationLeft = timestamp * 1000 + TYPING_DURATION - Date.now()
 
         if (!convos.has(peerId) || durationLeft <= 0) {
           break
@@ -767,7 +767,7 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
       case 68: {
         const [, rawPeerId, rawTypingPeerIds, , timestamp] = update
         const peerId = Peer.resolveId(rawPeerId)
-        const durationLeft = Date.now() + TYPING_DURATION - timestamp * 1000
+        const durationLeft = timestamp * 1000 + TYPING_DURATION - Date.now()
 
         if (!convos.has(peerId) || durationLeft <= 0) {
           break
