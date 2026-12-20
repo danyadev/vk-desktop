@@ -2,23 +2,23 @@
   "plugins": ["@stylistic/stylelint-plugin"],
   "extends": ["stylelint-config-standard", "@stylistic/stylelint-config"],
 
+  "referenceFiles": [
+    "src/styles.css",
+    "src/assets/schemes/*.css"
+  ],
+
   "rules": {
-    "font-family-no-missing-generic-family-keyword": null,
     "custom-property-empty-line-before": null,
     "declaration-empty-line-before": null,
     "no-descending-specificity": null,
     "comment-empty-line-before": null,
     "selector-class-pattern": null,
-    "length-zero-no-unit": null,
     "shorthand-property-no-redundant-values": [true, {
       "ignore": "four-into-three-edge-values"
     }],
-    "custom-property-pattern": "[a-z][a-zA-Z0-9_-]?",
+    "custom-property-pattern": "^[a-z][a-zA-Z0-9_-]*$",
     "font-family-name-quotes": "always-where-required",
     "alpha-value-notation": "number",
-    "media-feature-name-value-no-unknown": true,
-    "selector-no-invalid": true,
-    "selector-no-deprecated": true,
     "value-keyword-case": ["lower", {
       "ignoreKeywords": ["optimizeSpeed"]
     }],
@@ -31,7 +31,7 @@
       "ignoreKeywords": ["overlay", "overlay hidden", "hidden overlay"]
     }],
     "declaration-block-no-redundant-longhand-properties": [true, {
-      "ignoreShorthands": ["inset", "grid-template", "flex-flow"]
+      "ignoreShorthands": ["grid-template", "flex-flow"]
     }],
     "declaration-property-value-disallowed-list": {
       "// overflow note": "Используем только overlay, чтобы на винде и линуксе были скроллбары как на макоси",
@@ -42,8 +42,16 @@
     "property-no-vendor-prefix": [true, {
       "ignoreProperties": ["-webkit-mask-image"]
     }],
+    "no-unknown-custom-properties": true,
+    "no-unknown-animations": true,
 
     "@stylistic/string-quotes": "single",
-    "@stylistic/selector-list-comma-newline-after": null
+    "@stylistic/selector-list-comma-newline-after": "always-multi-line",
+    "@stylistic/selector-list-comma-space-after": "always-single-line",
+    "@stylistic/value-slash-space-before": "always",
+    "@stylistic/value-slash-space-after": "always",
+    "@stylistic/media-feature-slash-space-before": "always",
+    "@stylistic/media-feature-slash-space-after": "always",
+    "@stylistic/no-multiple-whitespaces": true
   }
 }
