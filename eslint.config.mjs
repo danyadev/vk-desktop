@@ -50,7 +50,9 @@ export default defineConfig([
         checkLoops: false
       }],
       'no-constructor-return': 'error',
-      'no-unmodified-loop-condition': 'error',
+      'no-unmodified-loop-condition': ['error', {
+        checkConditionalExpressions: true
+      }],
       'no-unreachable-loop': 'error',
       'no-unsafe-negation': ['error', {
         // Запрещает выражения вида (!a < b)
@@ -122,6 +124,9 @@ export default defineConfig([
       'prefer-spread': 'error',
       'radix': 'error',
       'yoda': 'error',
+      'no-constant-binary-expression': ['error', {
+        checkRelationalComparisons: true
+      }],
       //#endregion eslint
 
       //#region eslint-plugin-import
@@ -217,6 +222,9 @@ export default defineConfig([
       '@typescript-eslint/no-unnecessary-type-arguments': 'error',
       '@typescript-eslint/no-useless-default-assignment': 'error',
       '@typescript-eslint/no-unnecessary-type-conversion': 'error',
+      '@typescript-eslint/no-generated-empty-object-type': 'error',
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'error',
+      '@typescript-eslint/no-unsafe-enum-assignment': 'error',
 
       /**
        * Далее идут правила, которые расширяют eslint-правила.
@@ -270,10 +278,7 @@ export default defineConfig([
         offsetTernaryExpressions: true,
         ignoredNodes: [
           'TSMappedType > TSTypeReference',
-          'TSUnionType > TSTypeLiteral',
-          // Until satisfies is supported in
-          // https://github.com/eslint-stylistic/eslint-stylistic/pull/1310
-          'TSSatisfiesExpression > ObjectExpression'
+          'TSUnionType > TSTypeLiteral'
         ]
       }],
       // Считает юнион типы за бинарные операции
@@ -304,9 +309,7 @@ export default defineConfig([
         ignoreRegExpLiterals: true,
         ignoreUrls: true
       }],
-      // Wait for https://github.com/eslint-stylistic/eslint-stylistic/pull/1242
-      // '@stylistic/multiline-ternary': ['error', 'always-multiline', { ignoreJSX: true }],
-      '@stylistic/multiline-ternary': 'off',
+      '@stylistic/multiline-ternary': ['error', 'always-multiline', { ignoreJSX: true }],
       '@stylistic/no-confusing-arrow': 'error',
       '@stylistic/no-extra-semi': 'error',
       // Включено в full файле
@@ -334,16 +337,8 @@ export default defineConfig([
         markers: ['#region', '#endregion']
       }],
       '@stylistic/switch-colon-spacing': 'error',
-
-      '@stylistic/array-bracket-newline': 'off',
-      '@stylistic/array-element-newline': 'off',
-      '@stylistic/array-bracket-spacing': 'off',
-      '@stylistic/function-call-argument-newline': 'off',
-      '@stylistic/function-paren-newline': 'off',
-      '@stylistic/object-curly-newline': 'off',
-      '@stylistic/object-property-newline': 'off',
-      '@stylistic/object-curly-spacing': 'off',
-      '@stylistic/exp-list-style': 'error'
+      '@stylistic/jsx-shorthand-boolean': 'error',
+      '@stylistic/jsx-shorthand-fragment': 'error'
       //#endregion
     }
   },
@@ -366,8 +361,6 @@ export default defineConfig([
       // Включено в full файле
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-misused-spread': 'error',
-      // Wait for https://github.com/vuejs/pinia/pull/3195 to be released
-      '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/no-unsafe-enum-comparison': 'off'
     }
   },

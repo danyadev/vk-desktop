@@ -9,8 +9,7 @@ export default defineConfig([{
   },
   rules: {
     'import-x/no-unused-modules': ['error', {
-      unusedExports: true,
-      suppressMissingFileEnumeratorAPIWarning: true
+      unusedExports: true
     }],
 
     '@typescript-eslint/no-unused-vars': ['error', {

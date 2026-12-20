@@ -15,7 +15,7 @@ export type DocsDoc = {
   private_url?: string
 }
 
-export type DocsDocPreview = {
+type DocsDocPreview = {
   photo?: { sizes?: DocsDocPreviewPhotoSize[] }
   video?: {
     src: string

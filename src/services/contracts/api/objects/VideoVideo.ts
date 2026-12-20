@@ -19,7 +19,7 @@ export type VideoVideoFull = VideoVideo & {
   files?: { external?: string }
 }
 
-export type VideoVideoImage = {
+type VideoVideoImage = {
   id?: string
   url: string
   width: number
