@@ -4,7 +4,7 @@
 
   "referenceFiles": [
     "src/styles.css",
-    "src/assets/schemes/*.css"
+    "src/assets/schemes/vkui-dark.css"
   ],
 
   "rules": {

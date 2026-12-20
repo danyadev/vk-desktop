@@ -3,6 +3,7 @@
   "appId": "ru.danyadev.vkdesktop",
   "artifactName": "VK Desktop ${os} ${arch}.${ext}",
   "npmRebuild": false,
+  "publish": null,
   "asar": true,
   "directories": {
     "output": "app"
@@ -37,5 +38,8 @@
       "arch": ["arm64", "x64"]
     },
     "electronLanguages": ["ru", "en"]
+  },
+  "dmg": {
+    "writeUpdateInfo": false
   }
 }

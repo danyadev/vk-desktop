@@ -41,7 +41,7 @@ SetupIconFile=icon.ico
 UninstallDisplayName=VK Desktop
 UninstallDisplayIcon={app}\VK Desktop.exe
 
-Compression=lzma2/normal
+Compression=lzma2/max
 SolidCompression=yes
 LZMANumBlockThreads=2
 WizardStyle=modern dynamic
