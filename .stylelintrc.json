@@ -7,6 +7,10 @@
     "src/assets/schemes/vkui-dark.css"
   ],
 
+  "ignoreFiles": [
+    "src/assets/schemes/{vkui,vkcom}-{light,dark}.css"
+  ],
+
   "rules": {
     "custom-property-empty-line-before": null,
     "declaration-empty-line-before": null,
