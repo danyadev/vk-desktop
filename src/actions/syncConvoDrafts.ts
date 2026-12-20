@@ -83,28 +83,9 @@ export function syncDraftsOnHistoryClear(
 
 export async function syncDraftsOnLoad() {
   const { api } = useServices()
-  const { convoDrafts } = useConvosStore()
 
-  const messagesByPeer = new Map<Peer.Id, Set<Message.Cmid>>()
-
-  for (const convoDraft of convoDrafts.values()) {
-    const messages = [
-      convoDraft.replyMessage,
-      ...(convoDraft.forwardedMessages ?? []),
-      convoDraft.editing?.message,
-      convoDraft.editing?.previousDraft.replyMessage,
-      ...(convoDraft.editing?.previousDraft.forwardedMessages ?? [])
-    ]
-
-    for (const message of messages) {
-      if (!message?.peerId || !message.cmid) continue
-
-      getMapValueOrCompute(messagesByPeer, message.peerId, () => new Set())
-        .add(message.cmid)
-    }
-  }
-
-  const requests = [...messagesByPeer].flatMap(([peerId, cmids]) => {
+  const cmidsByConvo = collectDraftReferencedCmids()
+  const requests = [...cmidsByConvo].flatMap(([peerId, cmids]) => {
     const ids = [...cmids]
     const batches: Array<{ peerId: Peer.Id, cmids: Message.Cmid[] }> = []
 
@@ -146,4 +127,28 @@ export async function syncDraftsOnLoad() {
   } catch (error) {
     console.warn('[syncDraftsOnLoad] Failed to synchronize messages', error)
   }
+}
+
+export function collectDraftReferencedCmids() {
+  const { convoDrafts } = useConvosStore()
+  const cmidsByConvo = new Map<Peer.Id, Set<Message.Cmid>>()
+
+  for (const convoDraft of convoDrafts.values()) {
+    const messages = [
+      convoDraft.replyMessage,
+      ...(convoDraft.forwardedMessages ?? []),
+      convoDraft.editing?.message,
+      convoDraft.editing?.previousDraft.replyMessage,
+      ...(convoDraft.editing?.previousDraft.forwardedMessages ?? [])
+    ]
+
+    for (const message of messages) {
+      if (!message?.peerId || !message.cmid) continue
+
+      getMapValueOrCompute(cmidsByConvo, message.peerId, () => new Set())
+        .add(message.cmid)
+    }
+  }
+
+  return cmidsByConvo
 }

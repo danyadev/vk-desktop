@@ -15,6 +15,7 @@ import { insertConvos, insertPeers, syncDraftMessage, syncDraftsOnHistoryClear }
 import { fromApiMessage, fromEngineMessage } from 'converters/MessageConverter'
 import { getMapValueOrCompute } from 'misc/utils'
 import { PEER_FIELDS } from 'misc/constants'
+import { collectDraftReferencedCmids } from './syncConvoDrafts'
 
 const TYPING_DURATION = 5000
 
@@ -172,11 +173,13 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
           }
         }
 
-        Convo.insertMessages(convo, [message], {
-          up: true,
-          down: eventId !== 10004,
-          aroundId: cmid
-        })
+        if (eventId === 10004 || Convo.findMessage(convo, cmid)) {
+          Convo.insertMessages(convo, [message], {
+            up: true,
+            down: eventId !== 10004,
+            aroundId: cmid
+          })
+        }
         if (message.isOut) {
           Convo.removePendingMessage(convo, message.randomId)
         }
@@ -273,12 +276,14 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
         const peerId = Peer.resolveId(rawPeerId)
         const cmid = Message.resolveCmid(rawCmid)
 
-        const convo = convos.get(peerId)
-        if (!convo || !Convo.findMessage(convo, cmid)) break
-
         const apiMessage = apiMessagesMap.get(peerId)?.get(cmid)
         const message = apiMessage && fromApiMessage(apiMessage)
         if (!message) break
+
+        syncDraftMessage(peerId, cmid, message)
+
+        const convo = convos.get(peerId)
+        if (!convo || !Convo.findMessage(convo, cmid)) break
 
         Convo.insertMessages(convo, [message], {
           up: true,
@@ -487,6 +492,8 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
   const viewer = useViewerStore()
   const { peers } = usePeersStore()
   const { convos, lists } = useConvosStore()
+  const draftReferencedCmids = collectDraftReferencedCmids()
+
   const missingCmidsByConvo = new Map<Peer.Id, Set<Message.Cmid>>()
   const missingConvos = new Set<Peer.Id>()
   const missingUsers = new Set<number>()
@@ -622,7 +629,10 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
 
         const convo = convos.get(peerId)
         const localMessage = eventId !== 10004 && convo && Convo.findMessage(convo, cmid)
-        const maybeMissingMessage = eventId === 10004 || localMessage
+        const maybeMissingMessage =
+          eventId === 10004 ||
+          !!localMessage ||
+          draftReferencedCmids.get(peerId)?.has(cmid)
 
         // По какой-то причине движок решил не возвращать содержимое сообщения.
         // В подавляющем большинстве случаев это происходит когда сообщение уже удалено
@@ -688,7 +698,9 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
         const cmid = Message.resolveCmid(rawCmid)
         const convo = convos.get(peerId)
 
-        if (convo && Convo.findMessage(convo, cmid)) {
+        const hasMessage = convo && Convo.findMessage(convo, cmid)
+        const referencedInDraft = draftReferencedCmids.get(peerId)?.has(cmid)
+        if (hasMessage || referencedInDraft) {
           addMissingCmid(peerId, cmid)
         }
         break
