@@ -33,12 +33,13 @@
     "*.css": "stylelint"
   },
   "dependencies": {
-    "@electron/remote": "2.1.3",
-    "@floating-ui/dom": "1.7.6",
-    "@vkontakte/vk-qr": "3.0.0",
-    "pinia": "3.0.4",
-    "vue": "3.5.40",
-    "vue-router": "5.0.7"
+    "@electron/remote": "2.1.4",
+    "@floating-ui/dom": "1.8.1",
+    "@vkontakte/vk-qr": "3.1.0",
+    "@vue/devtools-api": "8.2.1",
+    "pinia": "4.1.1",
+    "vue": "3.5.48",
+    "vue-router": "5.7.6"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -46,9 +47,9 @@
     "@stylistic/stylelint-config": "5.0.0",
     "@stylistic/stylelint-plugin": "5.2.0",
     "@types/wicg-file-system-access": "2023.10.7",
-    "@vitejs/plugin-vue-jsx": "5.1.5",
+    "@vitejs/plugin-vue-jsx": "5.1.8",
     "@vkontakte/vkui-tokens": "4.78.1",
-    "@vue/compiler-sfc": "3.5.40",
+    "@vue/compiler-sfc": "3.5.48",
     "electron": "22.3.27",
     "electron-builder": "26.11.1",
     "eslint": "10.4.0",

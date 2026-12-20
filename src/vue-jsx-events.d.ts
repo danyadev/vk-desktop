@@ -20,8 +20,6 @@ declare module 'vue' {
    */
 
   interface HTMLAttributes {
-    // Keep until https://github.com/vuejs/core/pull/16392 is merged
-    innerText?: string
     onInput?: (event: InputEvent<HTMLElement>) => void
     onKeydown?: (event: KeyboardEvent<HTMLElement>) => void
     onFocusin?: (event: FocusEvent<HTMLElement>) => void
@@ -31,7 +29,6 @@ declare module 'vue' {
     onMouseleave?: (event: MouseEvent<HTMLElement>) => void
     onClick?: (event: MouseEvent<HTMLElement>) => void
     onClickCapture?: (event: MouseEvent<HTMLElement>) => void
-    onScrollPassive?: (event: Event) => void
     onScrollCapture?: (event: Event) => void
     onWheelPassive?: (event: WheelEvent) => void
     onContextmenu?: (event: PointerEvent<HTMLElement>) => void

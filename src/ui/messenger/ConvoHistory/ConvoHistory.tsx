@@ -243,7 +243,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
 
     return (
       <div class="ConvoHistory">
-        <div class="ConvoHistory__scroll" ref={$historyElement} onScrollPassive={onScroll}>
+        <div class="ConvoHistory__scroll" ref={$historyElement} onScroll={onScroll}>
           <div
             class={[
               'ConvoHistory__content',
