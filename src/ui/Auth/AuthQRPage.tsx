@@ -110,6 +110,7 @@ export const AuthQRPage = defineComponent<Props>((props) => {
         onClose={onCloseErrorModal}
         title={lang.use('auth_error_modal_title')}
         buttons={<Button onClick={onCloseErrorModal}>{lang.use('modal_close_label')}</Button>}
+        dialog
       >
         {state.error}
       </Modal>

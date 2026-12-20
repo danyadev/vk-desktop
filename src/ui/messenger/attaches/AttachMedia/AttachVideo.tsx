@@ -130,6 +130,7 @@ const AttachVideoRestriction = defineComponent<RestrictionProps>((props) => {
                   </Button>
                 ]
               : undefined}
+            dialog
           >
             {restriction.text}
           </Modal>

@@ -91,6 +91,7 @@ export const AuthMainPage = defineComponent<AuthMainPageProps>((props) => {
         onClose={props.onHideError}
         title={lang.use('auth_error_modal_title')}
         buttons={<Button onClick={props.onHideError}>{lang.use('modal_close_label')}</Button>}
+        dialog
       >
         {props.error}
       </Modal>

@@ -153,6 +153,7 @@ export const AuthConfirmationPage = defineComponent<AuthConfirmationPageProps>((
         onClose={props.onHideError}
         title={lang.use('auth_error_modal_title')}
         buttons={<Button onClick={props.onHideError}>{lang.use('modal_close_label')}</Button>}
+        dialog
       >
         {props.error}
       </Modal>
