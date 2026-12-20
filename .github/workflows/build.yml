@@ -42,6 +42,27 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      - name: Install Inno Setup
+        if: startsWith(matrix.os, 'windows')
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\innosetup.exe"
+          $installDir = "$env:RUNNER_TEMP\InnoSetup"
+
+          Invoke-WebRequest `
+            -Uri "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" `
+            -OutFile $installer
+
+          $process = Start-Process $installer `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$installDir`"" `
+            -Wait -PassThru
+
+          if ($process.ExitCode -ne 0) {
+            throw "Inno Setup installation failed"
+          }
+
+          $installDir >> $env:GITHUB_PATH
+
       - name: Create installer
         if: startsWith(matrix.os, 'windows')
         run: yarn win-setup

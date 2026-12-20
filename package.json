@@ -14,8 +14,8 @@
     "dist": "tsc && vite build",
     "pack": "electron-builder --config build/config.json",
     "win-setup": "yarn win-setup64 && yarn win-setup32",
-    "win-setup64": "innosetup-compiler build/config.iss --DArch=x64 --verbose",
-    "win-setup32": "innosetup-compiler build/config.iss --DArch=x32 --verbose",
+    "win-setup64": "iscc /DArch=x64 build/config.iss",
+    "win-setup32": "iscc /DArch=x32 build/config.iss",
     "postinstall": "husky && node scripts/generateVKUISchemes.mjs"
   },
   "repository": "https://github.com/danyadev/vk-desktop",
@@ -58,7 +58,6 @@
     "eslint-plugin-simple-import-sort": "14.0.0",
     "globals": "17.15.0",
     "husky": "9.1.7",
-    "innosetup-compiler": "6.3.1",
     "lint-staged": "17.7.1",
     "stylelint": "18.2.0",
     "stylelint-config-standard": "41.1.0",
