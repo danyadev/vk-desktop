@@ -242,8 +242,9 @@ export const ru = {
     female: 'заходила давно'
   },
 
-  me_voice_transcription_error: 'Ошибка составления транскрипции',
+  me_voice_transcription_not_started: 'Не расшифровано',
   me_voice_transcription_in_progress: 'Расшифровка...',
+  me_voice_transcription_error: 'Ошибка составления транскрипции',
   me_voice_transcript_empty: 'Слова не распознаны',
 
   me_convo_typing_text: {
