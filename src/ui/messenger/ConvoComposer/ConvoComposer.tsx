@@ -43,6 +43,7 @@ export const ConvoComposer = defineComponent<Props>((props) => {
 
   const $input = shallowRef<HTMLSpanElement | null>(null)
   const isSaving = shallowRef(false)
+  const skipAnimation = shallowRef(false)
   const cancelEditModal = useModal()
   const deleteEditModal = useModal()
   const editErrorModal = useModal()
@@ -113,6 +114,8 @@ export const ConvoComposer = defineComponent<Props>((props) => {
     }
   }, { flush: 'post' })
 
+  watch(skipAnimation, () => (skipAnimation.value = false), { flush: 'post' })
+
   const onSubmit = async () => {
     if (!canSubmit.value) return
 
@@ -153,6 +156,7 @@ export const ConvoComposer = defineComponent<Props>((props) => {
       draft.replyMessage,
       draft.forwardedMessages
     )
+    skipAnimation.value = true
     ConvoDraft.reset(draft)
     if ($input.value) $input.value.innerText = ''
   }
@@ -229,6 +233,7 @@ export const ConvoComposer = defineComponent<Props>((props) => {
         !!draft.forwardedMessages,
         attachPreviews.value.length > 0
       ].join('-')}
+      disabled={skipAnimation.value}
     >
       {draft.editing && (
         <div class="ConvoComposer__messageBar">

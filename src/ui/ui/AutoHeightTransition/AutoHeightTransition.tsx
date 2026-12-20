@@ -15,6 +15,7 @@ type Props = {
   anchor: 'top' | 'center' | 'bottom'
   /** Animate only when this key changes instead of vue key */
   triggerKey?: string | number
+  disabled?: boolean
 } & HTMLAttributes
 
 export const AutoHeightTransition = defineComponent<Props>((props, { slots }) => {
@@ -28,7 +29,7 @@ export const AutoHeightTransition = defineComponent<Props>((props, { slots }) =>
     const container = $container.value
     if (!container) return
 
-    previousHeight = container.getBoundingClientRect().height
+    previousHeight = props.disabled ? undefined : container.getBoundingClientRect().height
     animation?.cancel()
     animation = undefined
   }
@@ -64,7 +65,7 @@ export const AutoHeightTransition = defineComponent<Props>((props, { slots }) =>
   }
 
   onBeforeUpdate(() => {
-    if (props.triggerKey === previousKey) return
+    if (props.triggerKey === previousKey && !props.disabled) return
     previousKey = props.triggerKey
     captureHeight()
   })
@@ -91,5 +92,5 @@ export const AutoHeightTransition = defineComponent<Props>((props, { slots }) =>
     </div>
   )
 }, {
-  props: ['anchor', 'triggerKey']
+  props: ['anchor', 'triggerKey', 'disabled']
 })
