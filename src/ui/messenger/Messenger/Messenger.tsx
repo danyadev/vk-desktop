@@ -97,7 +97,7 @@ export const Messenger = defineComponent(() => {
             {lang.use('modal_close_label')}
           </Button>
         ]}
-        class="EngineFailModal"
+        dialog
       >
         {engineFailReason.value}
         <br /><br />

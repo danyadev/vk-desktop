@@ -18,12 +18,14 @@ type Props = {
   title: string | JSXElement
   /** Убирает стандартные отступы для контента модалки */
   withoutBodyPadding?: boolean
-  /** Класс, который пробрасывается в тело с контентом модалки */
-  class?: ClassName
+  /** Ограничивает ширину модалки для удобства чтения */
+  dialog?: boolean
   /** Кнопки в футере модалки */
   buttons?: JSXElement | JSXElement[]
   /** Контент в левой части футера модалки */
   footerLeftContent?: JSXElement
+  /** Класс, который пробрасывается в тело с контентом модалки */
+  class?: ClassName
 }
 
 export const Modal = defineComponent<Props>((props, { slots }) => {
@@ -35,7 +37,7 @@ export const Modal = defineComponent<Props>((props, { slots }) => {
       noBackdrop={props.noBackdrop}
       onVisibilityChange={props.onVisibilityChange}
     >
-      <div class="Modal">
+      <div class={['Modal', props.dialog && 'Modal--dialog']}>
         <ModalHeader title={props.title} onClose={props.onClose} />
         <ModalBody withoutPadding={props.withoutBodyPadding} class={props.class}>
           {slots.default?.()}
@@ -55,8 +57,9 @@ export const Modal = defineComponent<Props>((props, { slots }) => {
     'onVisibilityChange',
     'title',
     'withoutBodyPadding',
-    'class',
+    'dialog',
     'buttons',
-    'footerLeftContent'
+    'footerLeftContent',
+    'class'
   ]
 })

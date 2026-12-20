@@ -8,3 +8,11 @@
   border-radius: 12px;
   box-shadow: 0 4px 20px rgb(0 0 0 / 0.24);
 }
+
+.Modal--dialog {
+  max-width: min(440px, 100%);
+}
+
+.Modal--dialog > .ModalBody {
+  overflow-wrap: anywhere;
+}

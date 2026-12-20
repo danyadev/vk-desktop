@@ -85,6 +85,7 @@ export const AuthMultiaccount = defineComponent(() => {
                 {lang.use('modal_cancel_label')}
               </Button>
             ]}
+            dialog
           >
             {lang.use('confirmAccountDelete_confirm', {
               userName: Peer.name(userToDelete.value)
