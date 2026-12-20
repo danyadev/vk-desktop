@@ -1,6 +1,9 @@
 #if Arch == "x64"
-SetupArchitecture=x64
-ArchitecturesAllowed=x64compatible
+  #define AppSource "..\app\win-unpacked"
+#elif Arch == "x32"
+  #define AppSource "..\app\win-ia32-unpacked"
+#else
+  #error Unsupported architecture
 #endif
 
 #define AppVersion GetEnv("npm_package_version")
@@ -20,13 +23,17 @@ AppPublisherURL=https://vk.com/tsx
 AppSupportURL=https://vk.com/vk_desktop_app
 AppUpdatesURL=https://github.com/danyadev/vk-desktop/releases
 
+#if Arch == "x64"
+  SetupArchitecture=x64
+  ArchitecturesAllowed=x64compatible
+#endif
+ArchitecturesInstallIn64BitMode=x64compatible
+
 DefaultDirName={localappdata}\Programs\VK Desktop
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 SetupMutex=ru.danyadev.vkdesktop.Setup
-
-ArchitecturesInstallIn64BitMode=x64compatible
 
 OutputDir=..\app
 OutputBaseFilename=VK Desktop Setup {#Arch}

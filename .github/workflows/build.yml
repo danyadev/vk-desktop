@@ -7,26 +7,53 @@ on:
 
 jobs:
   build:
-    name: Build for ${{ matrix.os }}
+    name: Build for ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            otherArch: arm64
-            x64File: app/VK Desktop linux x64.zip
-            otherFile: app/VK Desktop linux arm64.zip
+            platform: linux
+            arch: x64
+            target: zip
+            file: app/VK Desktop linux x64.zip
+
+          - os: ubuntu-latest
+            platform: linux
+            arch: arm64
+            target: zip
+            file: app/VK Desktop linux arm64.zip
+
           - os: windows-latest
-            otherArch: x32
-            x64File: app/VK Desktop Setup x64.exe
-            otherFile: app/VK Desktop Setup x32.exe
+            platform: win
+            arch: x64
+            target: dir
+            installer: win-setup64
+            file: app/VK Desktop Setup x64.exe
+
+          - os: windows-latest
+            platform: win
+            arch: ia32
+            target: dir
+            installer: win-setup32
+            file: app/VK Desktop Setup x32.exe
+
           - os: macos-latest
-            otherArch: arm64
-            x64File: app/VK Desktop mac x64.dmg
-            otherFile: app/VK Desktop mac arm64.dmg
+            platform: mac
+            arch: x64
+            target: dmg
+            file: app/VK Desktop mac x64.dmg
+
+          - os: macos-latest
+            platform: mac
+            arch: arm64
+            target: dmg
+            file: app/VK Desktop mac arm64.dmg
 
     steps:
       - uses: actions/checkout@v6
+
       - uses: actions/setup-node@v6
         with:
           node-version: 24.15
@@ -37,13 +64,16 @@ jobs:
         env:
           HUSKY: '0'
 
-      - name: Build Electron app
-        run: yarn build
+      - name: Build code
+        run: yarn dist
+
+      - name: Package Electron app
+        run: yarn run pack --${{ matrix.platform }} ${{ matrix.target }} --${{ matrix.arch }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Install Inno Setup
-        if: startsWith(matrix.os, 'windows')
+        if: matrix.platform == 'win'
         shell: pwsh
         run: |
           $installer = "$env:RUNNER_TEMP\innosetup.exe"
@@ -64,29 +94,23 @@ jobs:
           $installDir >> $env:GITHUB_PATH
 
       - name: Create installer
-        if: startsWith(matrix.os, 'windows')
-        run: yarn win-setup
+        if: matrix.platform == 'win'
+        run: yarn run ${{ matrix.installer }}
 
-      - name: Upload x64 artifact
+      - name: Upload artifact
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          path: ${{ matrix.x64File }}
+          path: ${{ matrix.file }}
           archive: false
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload ${{ matrix.otherArch }} artifact
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v7
-        with:
-          path: ${{ matrix.otherFile }}
-          archive: false
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Upload binaries to release
+      - name: Upload binary to release
         if: github.event_name == 'release'
-        run: gh release upload ${{ github.event.release.tag_name }} "${{ matrix.x64File }}" "${{ matrix.otherFile }}"
+        shell: bash
+        run: gh release upload "$RELEASE_TAG" "$ARTIFACT"
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          ARTIFACT: ${{ matrix.file }}
