@@ -50,7 +50,7 @@ export function isPreviousDay(newerDate: Date, olderDate: Date) {
 
 export function formatDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60)
-  const remaining = String(seconds % 60).padStart(2, '0')
+  const remaining = String(Math.floor(seconds) % 60).padStart(2, '0')
 
   return minutes >= 60
     ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${remaining}`
