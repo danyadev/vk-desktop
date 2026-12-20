@@ -1,43 +1,24 @@
 import fs from 'fs/promises'
 import path from 'path'
-import {
-  getDeclarationVarObject
-} from '@vkontakte/vkui-tokens/themes/vkBase/cssVars/declarations/onlyVariables.js'
 
-export async function collectUnusedCssVariables(mode: string) {
-  if (mode === 'development') {
-    return []
-  }
-
-  const declaration = getDeclarationVarObject()
-  const variables = Object.keys(declaration)
-  const usedVariables = await getUsedVariables(variables)
-
-  return variables.filter((variable) => !usedVariables.has(variable))
-}
-
-async function getUsedVariables(variables: string[]) {
-  const usedVariableNames = new Set()
+export async function collectUnusedCssVariables() {
+  const variables = new Set<string>()
+  const usedVariables = new Set<string>()
+  const schemesPrefix = path.join('assets', 'schemes') + path.sep
 
   const allFileNames = await fs.readdir('./src', { recursive: true })
-  const fileNames = allFileNames.filter((name) => {
-    if (name.startsWith('assets') || name.startsWith('model')) {
-      return false
-    }
-
-    return name.endsWith('.ts') || name.endsWith('.tsx') || name.endsWith('.css')
-  })
+  const fileNames = allFileNames.filter((name) => /\.(ts|tsx|css)$/.test(name))
 
   await Promise.all(
     fileNames.map(async (fileName) => {
       const content = await fs.readFile(path.join('./src', fileName), 'utf-8')
-      for (const variable of variables) {
-        if (content.includes(variable)) {
-          usedVariableNames.add(variable)
-        }
+      const target = fileName.startsWith(schemesPrefix) ? variables : usedVariables
+
+      for (const variable of content.match(/--vkui--[\w-]+/g) ?? []) {
+        target.add(variable)
       }
     })
   )
 
-  return usedVariableNames
+  return [...variables].filter((variable) => !usedVariables.has(variable))
 }

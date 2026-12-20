@@ -33,7 +33,9 @@ jobs:
           cache: yarn
 
       - name: Install dependencies
-        run: yarn
+        run: yarn install --frozen-lockfile
+        env:
+          HUSKY: '0'
 
       - name: Build Electron app
         run: yarn build

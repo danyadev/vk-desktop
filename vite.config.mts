@@ -28,16 +28,19 @@ export default defineConfig(async ({ mode }) => ({
     vueJsx({
       include: /\.tsx$/
     }),
-    svgLoader({
-      defaultImport: 'component'
-    }),
+    svgLoader(),
     electron({
       entry: 'main-process/index.ts',
       vite: {
         build: {
           target: 'node16',
           outDir: 'app',
-          reportCompressedSize: false
+          reportCompressedSize: false,
+          rolldownOptions: {
+            output: {
+              codeSplitting: false
+            }
+          }
         }
       }
     }),
@@ -46,7 +49,7 @@ export default defineConfig(async ({ mode }) => ({
   css: {
     transformer: mode === 'production' ? 'lightningcss' : undefined,
     lightningcss: {
-      unusedSymbols: mode === 'production' ? await collectUnusedCssVariables(mode) : undefined
+      unusedSymbols: mode === 'production' ? await collectUnusedCssVariables() : undefined
     }
   },
   test: {

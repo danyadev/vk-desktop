@@ -1,49 +1,34 @@
-import { promises as fs } from 'fs'
+import fs from 'fs/promises'
 import type { Plugin } from 'vite'
 import { compileTemplate } from '@vue/compiler-sfc'
 
-type Options = {
-  defaultImport?: 'url' | 'raw' | 'component'
-}
-
-const svgRegex = /\.svg(\?(url|raw|component))?$/
-
-export function svgLoader({ defaultImport }: Options = {}): Plugin {
+export function svgLoader(): Plugin {
   return {
     name: 'svg-loader',
     enforce: 'pre',
 
     async load(id) {
-      if (!id.match(svgRegex)) {
+      if (!/\.svg(\?component)?$/.test(id)) {
         return
       }
 
-      const [path, query] = id.split('?', 2)
-      const importType = query ?? defaultImport
+      const path = id.replace(/\?component$/, '')
+      const svg = await fs.readFile(path, 'utf-8')
 
-      if (!path || !importType || importType === 'url') {
-        return // Use default svg loader
-      }
-
-      let svg
-
-      try {
-        svg = await fs.readFile(path, 'utf-8')
-      } catch {
-        console.warn('\n', `${id} couldn't be loaded by svg-loader, fallback to default loader`)
-        return
-      }
-
-      if (importType === 'raw') {
-        return `export default ${JSON.stringify(svg)}`
-      }
-
-      const { code } = compileTemplate({
+      const { code, errors } = compileTemplate({
         source: svg,
         filename: path,
         id: JSON.stringify(id),
         transformAssetUrls: false
       })
+
+      if (errors.length) {
+        this.error(
+          errors
+            .map((error) => (typeof error === 'string' ? error : error.message))
+            .join('\n')
+        )
+      }
 
       return `${code}\nexport default { render }`
     }

@@ -1,3 +1,11 @@
+#if Arch == "x64"
+  #define AppSource "..\app\win-unpacked"
+#elif Arch == "x32"
+  #define AppSource "..\app\win-ia32-unpacked"
+#else
+  #error Unsupported architecture
+#endif
+
 [Setup]
 AppId=VKDesktop
 AppName=VK Desktop
@@ -11,13 +19,16 @@ DefaultDirName={userappdata}\VK Desktop
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 OutputDir=..\app
-OutputBaseFilename=VK Desktop Setup x64
+OutputBaseFilename=VK Desktop Setup {#Arch}
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\VK Desktop.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
+#if Arch == "x64"
+ArchitecturesAllowed=x64compatible
+#endif
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -28,11 +39,11 @@ Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\app\win-unpacked\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs allowunsafefiles
+Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs allowunsafefiles
 
 [Icons]
 Name: "{userprograms}\VK Desktop"; Filename: "{app}\VK Desktop.exe"
-Name: "{userprograms}\VK Desktop"; Filename: "{app}\VK Desktop.exe"; Tasks: desktopicon
+Name: "{userdesktop}\VK Desktop"; Filename: "{app}\VK Desktop.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\VK Desktop.exe"; Description: "{cm:LaunchProgram,VK Desktop}"; Flags: nowait postinstall skipifsilent

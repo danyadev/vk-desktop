@@ -2,6 +2,10 @@ name: run lint, test, tsc and build
 
 on: [push]
 
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -12,7 +16,10 @@ jobs:
           node-version: 24.15
           cache: yarn
       - name: Install dependencies
-        run: yarn
+        run: yarn install --frozen-lockfile
+        env:
+          HUSKY: '0'
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - name: Lint
         run: yarn lint
       - name: Test

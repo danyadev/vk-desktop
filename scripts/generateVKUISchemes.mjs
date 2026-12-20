@@ -28,7 +28,7 @@ const schemesDir = path.resolve(process.cwd(), './src/assets/schemes')
 for (const [schemeName, variables] of entries) {
   const cssLines = [
     '/* stylelint-disable */',
-    '/* Этот файл сгенерирован с помощью scripts/generateSchemes.mjs */',
+    '/* Этот файл сгенерирован с помощью scripts/generateVKUISchemes.mjs */',
     `[data-scheme="${schemeName}"] {`
   ]
 
