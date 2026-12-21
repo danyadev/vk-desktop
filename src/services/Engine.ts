@@ -1,6 +1,7 @@
 import { MessagesLongpollCredentials } from 'services/contracts/api/objects/MessagesLongpollCredentials'
 import * as IApi from 'services/contracts/IApi'
 import * as IEngine from 'services/contracts/IEngine'
+import { engineRecorder } from 'services/EngineRecorder'
 import { useConvosStore } from 'store/convos'
 import { handleEngineResync, handleEngineUpdates } from 'actions'
 import { sleep, toUrlParams } from 'misc/utils'
@@ -62,9 +63,14 @@ export class Engine {
           })
           .catch(() => null)
 
+        const recordApplied = import.meta.env.DEV
+          ? engineRecorder.engineResponse(ts, pts, result)
+          : undefined
+
         if (!result) {
           // Получили ошибку сети, просто делаем запрос еще раз
           connection.status = 'syncing'
+          recordApplied?.()
           await sleep(2500)
           continue
         }
@@ -77,6 +83,7 @@ export class Engine {
               failReason = IEngine.FailReason.SYNC_ERROR
               this.credentials = await handleEngineResync(IEngine.VERSION, pts)
               connection.status = 'connected'
+              recordApplied?.()
               continue
 
             case 2: {
@@ -90,6 +97,7 @@ export class Engine {
               ))
 
               this.credentials.key = key
+              recordApplied?.()
               continue
             }
 
@@ -105,6 +113,7 @@ export class Engine {
         this.credentials.ts = result.ts
         this.credentials.pts = result.pts
         connection.status = 'connected'
+        recordApplied?.()
       }
     } catch (error) {
       console.error('[engine] Failed', error)

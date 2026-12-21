@@ -1,5 +1,6 @@
 import { Methods } from 'services/contracts/api'
 import * as IApi from 'services/contracts/IApi'
+import { engineRecorder } from 'services/EngineRecorder'
 import { useSettingsStore } from 'store/settings'
 import { useViewerStore } from 'store/viewer'
 import { useGlobalModal } from 'hooks'
@@ -350,6 +351,9 @@ export class Api implements IApi.Api {
     fullParams: IApi.MethodParams<Method>,
     fetchOptions: IApi.FetchOptions
   ): Promise<Methods[Method]['response']> {
+    const recordResponse = import.meta.env.DEV
+      ? engineRecorder.apiRequest(method, fullParams)
+      : undefined
     const abortController = new AbortController()
     const abortTimeoutId = window.setTimeout(
       () => abortController.abort('timeout'),
@@ -374,11 +378,13 @@ export class Api implements IApi.Api {
       })
 
       if (!response.ok) {
+        recordResponse?.({ status: response.status })
         const errorReason = `api responded with status ${response.status}`
         return Promise.reject(new IApi.FetchError('ServerError', errorReason))
       }
 
       const result = await response.json() as IApi.Result<Methods[Method]['response']>
+      recordResponse?.({ status: response.status, result })
 
       if ('error' in result) {
         return Promise.reject(new IApi.MethodError(method, result.error))
@@ -398,9 +404,11 @@ export class Api implements IApi.Api {
       console.warn('[Api]', error)
 
       if (fetchOptions.signal?.aborted) {
+        recordResponse?.({ error: 'aborted' })
         throw new IApi.AbortError(fetchOptions.signal.reason)
       }
 
+      recordResponse?.({ error: 'network' })
       throw new IApi.FetchError('NetworkError', String(error))
     } finally {
       fetchOptions.signal?.removeEventListener('abort', abortBySignal)

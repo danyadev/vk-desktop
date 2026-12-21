@@ -15,6 +15,7 @@ type TypedValue =
   | { _type: 'map', value: Array<[unknown, unknown]> }
   | { _type: 'set', value: unknown[] }
   | { _type: 'undefined', value: null }
+  | { _type: 'non-finite-number', value: 'Infinity' | '-Infinity' | 'NaN' }
   | { _type: 'escaped-value', value: Array<[string, unknown]> }
 
 function isTypedValue(value: unknown): value is TypedValue {
@@ -37,6 +38,13 @@ function stringifyReplacer(key: string, value: unknown) {
     return {
       _type: 'set',
       value: Array.from(value.values())
+    } satisfies TypedValue
+  }
+
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    return {
+      _type: 'non-finite-number',
+      value: Number.isNaN(value) ? 'NaN' : value > 0 ? 'Infinity' : '-Infinity'
     } satisfies TypedValue
   }
 
@@ -67,6 +75,8 @@ function parseReviver(key: string, value: unknown) {
       case 'undefined':
         // JSON.parse ignores undefined, so we can't just return it as is here
         return undefinedMarker
+      case 'non-finite-number':
+        return Number(value.value)
       case 'escaped-value':
         return Object.fromEntries(value.value)
     }

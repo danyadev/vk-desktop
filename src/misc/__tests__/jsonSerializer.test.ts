@@ -18,6 +18,12 @@ describe('jsonSerializer', () => {
     expect(roundTrip(value)).toStrictEqual(value)
   })
 
+  test('non-finite numbers', () => {
+    expect(roundTrip({ values: [Infinity, -Infinity, NaN] })).toStrictEqual({
+      values: [Infinity, -Infinity, NaN]
+    })
+  })
+
   test('root undefined', () => {
     expect(roundTrip<unknown>(undefined)).toBeUndefined()
   })
