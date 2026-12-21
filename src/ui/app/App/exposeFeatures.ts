@@ -3,7 +3,7 @@ import { useServices } from 'services'
 import * as IApi from 'services/contracts/IApi'
 import * as ILang from 'services/contracts/ILang'
 // eslint-disable-next-line import-x/no-restricted-paths
-import { engineRecorder } from 'services/EngineRecorder'
+import { EngineRecorder } from 'services/EngineRecorder'
 import { useConvosStore } from 'store/convos'
 import { useMainSettingsStore } from 'store/mainSettings'
 import { usePeersStore } from 'store/peers'
@@ -32,7 +32,7 @@ type ExposedFeatures = {
   router: ReturnType<typeof useRouter>
   auth: ReturnType<typeof useServices>['auth']
   utils: typeof utils
-  engineRecorder: typeof engineRecorder
+  EngineRecorder: typeof EngineRecorder
 }
 const exposedWindow = window as typeof window & ExposedFeatures
 
@@ -54,6 +54,6 @@ export function exposeFeatures() {
   exposedWindow.utils = { ...utils }
 
   if (import.meta.env.DEV) {
-    exposedWindow.engineRecorder = engineRecorder
+    exposedWindow.EngineRecorder = EngineRecorder
   }
 }

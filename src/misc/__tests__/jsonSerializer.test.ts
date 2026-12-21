@@ -19,9 +19,11 @@ describe('jsonSerializer', () => {
   })
 
   test('non-finite numbers', () => {
-    expect(roundTrip({ values: [Infinity, -Infinity, NaN] })).toStrictEqual({
+    const value = {
       values: [Infinity, -Infinity, NaN]
-    })
+    }
+
+    expect(roundTrip(value)).toStrictEqual(value)
   })
 
   test('root undefined', () => {
