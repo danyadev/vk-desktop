@@ -43,7 +43,10 @@ export type Update =
   | Update66
   | Update67
   | Update68
+  | Update80
   | Update114
+  | Update507
+  | Update602
   | IncompleteUpdate
 
 type IncompleteUpdate =
@@ -72,7 +75,8 @@ type Update10003 = [
   cmid: number,
   flags: number,
   // По неведомой причине айди беседы может не прийти при восстановлении старых сообщений
-  peerId?: number
+  peerId?: number,
+  messageId?: number
 ] | Update10003Restore
 
 // Сброс флагов удаления сообщения
@@ -190,7 +194,8 @@ type Update10006 = [
   type: 10006,
   peerId: number,
   lastCmid: number,
-  inUnreadCount: number
+  inUnreadCount: number,
+  lastMessageId: number
 ]
 
 // Прочтение исходящих сообщений
@@ -331,6 +336,20 @@ type Update68 = [
   timestamp: number
 ]
 
+// Изменение количества непрочитанных бесед
+type Update80 = [
+  type: 80,
+  unreadCount: number,
+  unreadUnmutedCount: number,
+  showOnlyUnmuted: 0 | 1,
+  businessNotifyUnreadCount: number,
+  headerUnreadCount: number,
+  headerUnreadUnmutedCount: number,
+  archiveUnreadCount: number,
+  archiveUnreadUnmutedCount: number,
+  archiveMentionsCount: number
+]
+
 // Изменение настроек пуш-уведомлений в беседе
 type Update114 = [
   type: 114,
@@ -339,6 +358,24 @@ type Update114 = [
     sound: 0 | 1
     disabled_until: number | null
   }
+]
+
+// Изменение количества непрочитанных бесед в папках
+type Update507 = [
+  type: 507,
+  ...foldersCounters: Array<[
+    folderId: number,
+    unreadCount: number,
+    unreadUnmutedCount: number
+  ]>
+]
+
+// Изменение непрочитанных реакций в беседе
+type Update602 = [
+  type: 602,
+  peerId: number,
+  messagesCount: number,
+  ...cmids: number[]
 ]
 
 export function isIncompleteUpdate(update: Update): update is IncompleteUpdate {

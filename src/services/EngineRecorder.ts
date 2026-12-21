@@ -7,14 +7,13 @@ import { serializeJson } from 'misc/jsonSerializer'
 type Recording = {
   name: string
   startedAt: number
-  stateAfterBatch: boolean
   entries: string[]
 }
 
 export class EngineRecorder {
   private static recording?: Recording
 
-  static start(name: string, { stateAfterBatch = false } = {}) {
+  static start(name: string) {
     if (this.recording) {
       throw new Error('A recording is already active')
     }
@@ -22,7 +21,6 @@ export class EngineRecorder {
     this.recording = {
       name,
       startedAt: Date.now(),
-      stateAfterBatch,
       entries: []
     }
 
@@ -41,7 +39,6 @@ export class EngineRecorder {
     }
 
     this.append(this.recording, 'mark', { name })
-    this.snapshot(this.recording, name)
   }
 
   static stop() {
@@ -49,7 +46,6 @@ export class EngineRecorder {
       throw new Error('No active recording')
     }
 
-    this.snapshot(this.recording, 'stop')
     const result = this.recording.entries.join('\n') + '\n'
     this.recording = undefined
     return result

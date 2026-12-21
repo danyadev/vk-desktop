@@ -123,11 +123,11 @@ export function safeGet(convos: Map<Peer.Id, Convo>, id: Peer.Id): Convo {
   return mock(id)
 }
 
-function mock(id: Peer.UserId): UserConvo
-function mock(id: Peer.GroupId): GroupConvo
-function mock(id: Peer.ChatId): ChatConvo
-function mock(id: Peer.Id): Convo
-function mock(id: Peer.Id): Convo {
+export function mock(id: Peer.UserId): UserConvo
+export function mock(id: Peer.GroupId): GroupConvo
+export function mock(id: Peer.ChatId): ChatConvo
+export function mock(id: Peer.Id): Convo
+export function mock(id: Peer.Id): Convo {
   const base: BaseConvo = {
     history: [],
     pendingMessages: [],

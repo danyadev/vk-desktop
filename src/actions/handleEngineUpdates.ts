@@ -205,6 +205,9 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
         if (eventId === 10006) {
           convo.unreadCount = unreadCount
           convo.inReadBy = cmid
+          if (peerId === viewer.id) {
+            convo.outReadBy = cmid
+          }
 
           if (convo.kind === 'ChatConvo') {
             for (const mentionedCmid of convo.mentionedCmids) {
@@ -439,6 +442,11 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
         convo.notifications.soundEnabled = setting.sound === 1
         break
       }
+
+      case 80:
+      case 507:
+      case 602:
+        break
     }
   }
 }
@@ -786,7 +794,10 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
       case 10007:
       case 10013:
       case 21:
+      case 80:
       case 114:
+      case 507:
+      case 602:
         break
     }
   }

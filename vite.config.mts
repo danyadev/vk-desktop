@@ -53,7 +53,6 @@ export default defineConfig(async ({ mode }) => ({
     }
   },
   test: {
-    isolate: false,
     pool: 'threads'
   }
 }) satisfies UserConfig)

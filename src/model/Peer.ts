@@ -196,11 +196,11 @@ export function safeGet(peers: Map<Id, Peer>, id: Id): Peer {
   return mock(id)
 }
 
-function mock(id: UserId): User
-function mock(id: GroupId): Group
-function mock(id: ChatId): Chat
-function mock(id: Id): Peer
-function mock(id: Id): Peer {
+export function mock(id: UserId): User
+export function mock(id: GroupId): Group
+export function mock(id: ChatId): Chat
+export function mock(id: Id): Peer
+export function mock(id: Id): Peer {
   if (isUserPeerId(id)) {
     return {
       kind: 'User',
