@@ -203,6 +203,8 @@ export const ru = {
   me_edited_label: 'ред.',
   me_attach_wall_empty: 'Пустая запись',
   me_attach_wall_open_button: 'Открыть запись',
+  me_wall_reply_caption: 'Комментарий к посту',
+  me_wall_reply_open_button: 'Открыть комментарий',
   me_chat_leaved_status: 'Вы вышли из чата',
   me_chat_kicked_status: 'Вы были исключены из чата',
   me_syncing: 'Синхронизация...',

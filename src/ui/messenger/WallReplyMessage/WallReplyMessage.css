@@ -1,0 +1,56 @@
+.WallReplyMessage__caption {
+  margin-bottom: 4px;
+  font: var(--smallFont);
+  color: var(--vkui--color_text_subhead);
+}
+
+.WallReplyMessage__header {
+  display: grid;
+  grid-template-areas:
+    'icon avatar name'
+    'icon avatar date';
+  grid-template-rows: 1fr 1fr;
+  grid-template-columns: auto auto 1fr;
+  gap: 0 8px;
+  margin-bottom: 6px;
+}
+
+.WallReplyMessage__icon {
+  grid-area: icon;
+  align-self: center;
+}
+
+.WallReplyMessage__avatar {
+  grid-area: avatar;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--vkui--color_background_accent_themed_alpha);
+}
+
+.WallReplyMessage__name {
+  grid-area: name;
+  justify-self: start;
+  font: var(--smallFont);
+  font-weight: 500;
+  color: var(--vkui--color_text_link);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.WallReplyMessage__date {
+  grid-area: date;
+  font: var(--smallFont);
+  color: var(--vkui--color_text_subhead);
+  max-width: fit-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.WallReplyMessage__openButton {
+  margin-top: 8px;
+  width: 100%;
+}

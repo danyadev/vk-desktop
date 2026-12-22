@@ -8,6 +8,7 @@ import { AttachLink } from 'ui/messenger/attaches/AttachLink/AttachLink'
 import { AttachMedia } from 'ui/messenger/attaches/AttachMedia/AttachMedia'
 import { AttachSticker } from 'ui/messenger/attaches/AttachSticker/AttachSticker'
 import { AttachWall } from 'ui/messenger/attaches/AttachWall/AttachWall'
+import { WallReplyMessage } from 'ui/messenger/WallReplyMessage/WallReplyMessage'
 import './Attaches.css'
 
 type Props = {
@@ -26,11 +27,17 @@ export const Attaches = defineComponent<Props>((props) => {
       {props.attaches.links?.map((link) => <AttachLink link={link} />)}
       {props.attaches.wall && <AttachWall wall={props.attaches.wall} />}
       {props.attaches.voice && <AttachVoice voice={props.attaches.voice} message={props.message} />}
-      {props.attaches.unknown?.map((unknown) => (
-        <div class="Attaches__unknown">
-          {lang.use('me_unknown_attach')} ({unknown.type})
-        </div>
-      ))}
+      {props.attaches.unknown?.map((unknown) => {
+        if (unknown.type === 'wall_reply') {
+          return <WallReplyMessage />
+        }
+
+        return (
+          <div class="Attaches__unknown">
+            {lang.use('me_unknown_attach')} ({unknown.type})
+          </div>
+        )
+      })}
     </div>
   )
 }, {

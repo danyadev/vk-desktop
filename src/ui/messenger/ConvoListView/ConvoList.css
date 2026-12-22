@@ -1,5 +1,5 @@
 .ConvoList {
-  height: 100%;
+  /* height: 100%; */
   overflow-y: overlay;
   padding: 0 8px 6px 8px;
 }
