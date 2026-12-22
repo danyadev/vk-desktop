@@ -22,10 +22,7 @@
 
 .WallReplyMessage__avatar {
   grid-area: avatar;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--vkui--color_background_accent_themed_alpha);
+  align-self: center;
 }
 
 .WallReplyMessage__name {
@@ -38,6 +35,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: text;
 }
 
 .WallReplyMessage__date {
@@ -48,6 +46,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: text;
+}
+
+.WallReplyMessage__text + .WallReplyMessage__attaches {
+  margin-top: 6px;
+}
+
+.WallReplyMessage__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--vkd--color_background_attach_placeholder);
+  color: var(--vkui--color_text_subhead);
+  padding: 12px;
+  gap: 8px;
+  border-radius: 8px;
+  min-height: 128px;
 }
 
 .WallReplyMessage__openButton {

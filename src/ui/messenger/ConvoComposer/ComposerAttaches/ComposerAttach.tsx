@@ -70,6 +70,15 @@ export const ComposerAttach = defineComponent<Props>((props) => {
           />
         )
 
+      case 'WallReply':
+        return (
+          <ComposerAttachCard
+            icon={<Icon24LinkExternalOutline />}
+            title={lang.use('me_message_attach_wall_reply')}
+            subtitle={attach.text}
+          />
+        )
+
       case 'Voice':
         return (
           <ComposerAttachCard

@@ -26,18 +26,13 @@ export const Attaches = defineComponent<Props>((props) => {
       {props.attaches.media && <AttachMedia media={props.attaches.media} />}
       {props.attaches.links?.map((link) => <AttachLink link={link} />)}
       {props.attaches.wall && <AttachWall wall={props.attaches.wall} />}
+      {props.attaches.wallReply && <WallReplyMessage wallReply={props.attaches.wallReply} />}
       {props.attaches.voice && <AttachVoice voice={props.attaches.voice} message={props.message} />}
-      {props.attaches.unknown?.map((unknown) => {
-        if (unknown.type === 'wall_reply') {
-          return <WallReplyMessage />
-        }
-
-        return (
-          <div class="Attaches__unknown">
-            {lang.use('me_unknown_attach')} ({unknown.type})
-          </div>
-        )
-      })}
+      {props.attaches.unknown?.map((unknown) => (
+        <div class="Attaches__unknown">
+          {lang.use('me_unknown_attach')} ({unknown.type})
+        </div>
+      ))}
     </div>
   )
 }, {

@@ -18,7 +18,7 @@ export type MessagesMessageAttachment = {
   gift?: unknown
   sticker?: MessagesMessageAttachmentsSticker
   wall?: MessagesMessageAttachmentWall
-  wall_reply?: unknown
+  wall_reply?: MessagesMessageAttachmentWallComment
   money_transfer?: unknown
   money_request?: unknown
   story?: unknown
@@ -183,4 +183,41 @@ export type MessagesMessageAttachmentWall = {
     is_donut: boolean
     placeholder?: { text: string }
   }
+}
+
+export type MessagesMessageAttachmentWallComment = {
+  id: number
+  from_id: number
+  can_edit?: 0 | 1
+  can_delete?: 0 | 1
+  post_id?: number
+  owner_id?: number
+  parents_stack?: number[]
+  photo_id?: number
+  video_id?: number
+  date: number
+  text: string
+  reactions?: unknown
+  attachments?: MessagesMessageAttachment[]
+  attachments_meta?: unknown
+  content_layout?: unknown
+  donut?: {
+    is_don?: boolean
+    placeholder?: {
+      text: string
+      button: unknown
+    }
+  }
+  likes?: unknown
+  real_offset?: number
+  reply_to_user?: number
+  reply_to_comment?: number
+  thread?: unknown
+  is_from_post_author?: boolean
+  deleted?: boolean
+  pid?: number
+  badge_id?: number
+  badge_info?: unknown
+  donut_badge_info?: unknown
+  is_negative?: boolean
 }

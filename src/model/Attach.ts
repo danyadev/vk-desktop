@@ -9,6 +9,7 @@ export type Attaches = {
   links?: NonEmptyArray<Link>
   voice?: Voice
   wall?: Wall
+  wallReply?: WallReply
   unknown?: NonEmptyArray<Unknown>
 }
 
@@ -107,6 +108,19 @@ export type Wall = {
   repost?: Wall
 }
 
+export type WallReply = {
+  kind: 'WallReply'
+  id: number
+  ownerId: Peer.OwnerId
+  postId: number
+  authorId: Peer.OwnerId
+  createdAt: number
+  text: string
+  attaches: Attaches
+  isDeleted: boolean
+  donutPlaceholder?: string
+}
+
 type Unknown = {
   kind: 'Unknown'
   type: MessagesMessageAttachmentType
@@ -182,6 +196,8 @@ export function id(attach: SingleAttach): string {
       return `doc${attach.ownerId}_${attach.id}` + optionalAccessKey(attach.accessKey)
     case 'Wall':
       return `wall${attach.ownerId}_${attach.id}` + optionalAccessKey(attach.accessKey)
+    case 'WallReply':
+      return `wall_reply${attach.ownerId}_${attach.id}`
     case 'Voice':
       return `doc${attach.ownerId}_${attach.id}_${attach.accessKey}`
     case 'Link':
@@ -287,6 +303,9 @@ export function preview(attach: Attach, lang: ILang.Lang): string {
   }
 
   switch (attach.kind) {
+    case 'WallReply':
+      return lang.use('me_message_attach_wall_reply')
+
     case 'Sticker':
     case 'Wall':
     case 'Voice': {
@@ -405,6 +424,10 @@ export function add(attaches: Attaches, attach: SingleAttach) {
     case 'Wall':
       attaches.wall = attach
       break
+
+    case 'WallReply':
+      attaches.wallReply = attach
+      break
   }
 }
 
@@ -462,6 +485,13 @@ export function remove(attaches: Attaches, attach: SingleAttach) {
         delete attaches.unknown
       } else {
         attaches.unknown.splice(index, 1)
+      }
+      break
+    }
+
+    case 'WallReply': {
+      if (attaches.wallReply === attach) {
+        delete attaches.wallReply
       }
       break
     }

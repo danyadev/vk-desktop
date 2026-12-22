@@ -2,7 +2,8 @@ import { BaseImage } from 'services/contracts/api/objects/BaseImage'
 import { DocsDoc } from 'services/contracts/api/objects/DocsDoc'
 import {
   MessagesMessageAttachment,
-  MessagesMessageAttachmentWall
+  MessagesMessageAttachmentWall,
+  MessagesMessageAttachmentWallComment
 } from 'services/contracts/api/objects/MessagesMessageAttachment'
 import { PhotosPhoto } from 'services/contracts/api/objects/PhotosPhoto'
 import { PhotosPhotoSize } from 'services/contracts/api/objects/PhotosPhotoSize'
@@ -131,6 +132,17 @@ export function fromApiAttaches(
         break
       }
 
+      case 'wall_reply': {
+        const wallReply = apiAttach.wall_reply && fromApiAttachWallReply(apiAttach.wall_reply)
+        if (!wallReply) {
+          addUnknown(apiAttach)
+          break
+        }
+
+        attaches.wallReply = wallReply
+        break
+      }
+
       default: {
         addUnknown(apiAttach)
         break
@@ -170,6 +182,29 @@ function fromApiAttachWall(apiWall: MessagesMessageAttachmentWall): Attach.Wall 
     repost: apiWall.copy_history?.[0]
       ? fromApiAttachWall(apiWall.copy_history[0])
       : undefined
+  }
+}
+
+function fromApiAttachWallReply(
+  apiWallReply: MessagesMessageAttachmentWallComment
+): Attach.WallReply | undefined {
+  const { id, from_id: authorId, owner_id: wallOwnerId, post_id: wallPostId } = apiWallReply
+
+  if (!id || !authorId || !wallOwnerId || !wallPostId) {
+    return
+  }
+
+  return {
+    kind: 'WallReply',
+    id,
+    ownerId: Peer.resolveOwnerId(wallOwnerId),
+    postId: wallPostId,
+    authorId: Peer.resolveOwnerId(authorId),
+    createdAt: apiWallReply.date * 1000,
+    text: apiWallReply.text ?? '',
+    attaches: fromApiAttaches(apiWallReply.attachments ?? [], true),
+    isDeleted: !!apiWallReply.deleted,
+    donutPlaceholder: apiWallReply.donut?.placeholder?.text
   }
 }
 
