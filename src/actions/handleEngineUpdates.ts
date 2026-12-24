@@ -159,7 +159,8 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
 
             if (message.isOut) {
               convo.inReadBy = cmid
-            } else if (Message.isUnread(message, convo) && !Convo.findMessage(convo, cmid)) {
+            } else {
+              convo.outReadBy = cmid
               convo.unreadCount++
             }
           }
@@ -799,6 +800,14 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
       case 507:
       case 602:
         break
+    }
+  }
+
+  for (const peerId of missingConvos) {
+    if (Peer.isUserPeerId(peerId)) {
+      missingUsers.delete(Peer.toRealId(peerId))
+    } else if (Peer.isGroupPeerId(peerId)) {
+      missingGroups.delete(Peer.toRealId(peerId))
     }
   }
 

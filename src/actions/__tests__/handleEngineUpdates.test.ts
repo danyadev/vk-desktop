@@ -28,7 +28,13 @@ vi.mock('services', () => ({
   useServices: () => ({
     api: {
       buildMethod: (method: string, params: object) => [method, params],
-      fetchParallel
+      fetchParallel: (methods: unknown[], options: { retries: number }) => {
+        if (!methods.some(Boolean)) {
+          return Promise.resolve(methods.map(() => null))
+        }
+
+        return fetchParallel(methods, options)
+      }
     },
     engine: {
       retryOnFailure: <T>(fn: () => T) => fn()
@@ -49,8 +55,7 @@ beforeEach(() => {
 
   fetchParallel.mockReset()
   fetchParallel.mockImplementation((methods) => {
-    expect(methods.every((method) => !method)).toBe(true)
-    return Promise.resolve(methods.map(() => null))
+    throw new Error('Unexpected API request: ' + JSON.stringify(methods))
   })
 })
 
@@ -126,6 +131,11 @@ describe('10004 — New message', () => {
       [507, [14, 8, 4]]
     ])
 
+    expect(convo.minorSortId).toBe(101)
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
+    expect(convo.unreadCount).toBe(1)
+
     // Sending a message in an unread chat
     await handleEngineUpdates([
       [10006, userId, 11, 0, 101],
@@ -143,7 +153,7 @@ describe('10004 — New message', () => {
     ])
     expect(convo.minorSortId).toBe(102)
     expect(convo.inReadBy).toBe(12)
-    expect(convo.outReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
     expect(convo.unreadCount).toBe(0)
   })
 
@@ -174,6 +184,11 @@ describe('10004 — New message', () => {
       [507, [13, 1, 1], [14, 5, 4]]
     ])
 
+    expect(convo.minorSortId).toBe(101)
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
+    expect(convo.unreadCount).toBe(1)
+
     // Sending a message in an unread chat
     await handleEngineUpdates([
       [10006, chatId, 11, 0, 101],
@@ -193,7 +208,7 @@ describe('10004 — New message', () => {
     ])
     expect(convo.minorSortId).toBe(102)
     expect(convo.inReadBy).toBe(12)
-    expect(convo.outReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
     expect(convo.unreadCount).toBe(0)
   })
 
@@ -204,7 +219,6 @@ describe('10004 — New message', () => {
       history: [History.toGap(1, 9), History.toItem(previous.cmid, previous)],
       inReadBy: previous.cmid,
       outReadBy: previous.cmid,
-      majorSortId: 80,
       minorSortId: 100
     })
 
@@ -259,7 +273,7 @@ describe('10004 — New message', () => {
     fetchParallel.mockResolvedValueOnce([
       null,
       { count: 1, items: [apiConvo], last_messages: [apiMessage], profiles: [user] },
-      [user],
+      null,
       null
     ])
 
@@ -268,12 +282,10 @@ describe('10004 — New message', () => {
 
     // Receiving a message and fetching the conversation
     await handleEngineUpdates([
-      [10004, 11, 33, 103, userId, timestamp + 11,
-        'Message 11', {}, {}, 123, 103, 0]
+      [10004, 11, 33, 103, userId, timestamp + 11, 'Message 11', {}, {}, 123, 103, 0]
     ])
 
-    expect(fetchParallel).toHaveBeenCalledTimes(1)
-    expect(fetchParallel).toHaveBeenNthCalledWith(1, [
+    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
       0,
       ['messages.getConversationsById', {
         peer_ids: String(userId),
@@ -281,7 +293,7 @@ describe('10004 — New message', () => {
         extended: 1,
         fields: PEER_FIELDS
       }],
-      ['users.get', { user_ids: String(userId), fields: PEER_FIELDS }],
+      0,
       0
     ], { retries: Infinity })
 
@@ -310,13 +322,14 @@ describe('10004 — New message', () => {
       history: [History.toItem(previous.cmid, previous)],
       inReadBy: previous.cmid,
       outReadBy: previous.cmid,
-      majorSortId: 32,
       minorSortId: 100
     })
 
     fetchParallel.mockResolvedValueOnce([
       null, null, [createApiUser(userId)], null
     ])
+
+    expect(peers.get(userId)).toBeUndefined()
 
     // Receiving a message and fetching its author
     await handleEngineUpdates([
@@ -328,8 +341,7 @@ describe('10004 — New message', () => {
       [507, [13, 1, 1], [14, 4, 3]]
     ])
 
-    expect(fetchParallel).toHaveBeenCalledTimes(2)
-    expect(fetchParallel).toHaveBeenNthCalledWith(1, [
+    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
       0,
       0,
       ['users.get', { user_ids: String(userId), fields: PEER_FIELDS }],
@@ -344,6 +356,6 @@ describe('10004 — New message', () => {
     expect(convo.unreadCount).toBe(1)
     expect(convo.minorSortId).toBe(103)
     expect(convo.inReadBy).toBe(10)
-    expect(convo.outReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
   })
 })
