@@ -159,7 +159,7 @@ export async function handleEngineUpdates(updates: IEngine.Update[]) {
 
             if (message.isOut) {
               convo.inReadBy = cmid
-            } else {
+            } else if (Message.isUnread(message, convo) && !Convo.findMessage(convo, cmid)) {
               convo.unreadCount++
             }
           }

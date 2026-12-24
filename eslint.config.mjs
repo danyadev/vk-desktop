@@ -374,5 +374,16 @@ export default defineConfig([
       'import-x/extensions': 'off',
       'simple-import-sort/imports': 'off'
     }
+  },
+
+  {
+    files: ['**/*.test.ts'],
+    rules: {
+      '@stylistic/list-style': ['error', {
+        overrides: {
+          ArrayExpression: 'off'
+        }
+      }]
+    }
   }
 ])

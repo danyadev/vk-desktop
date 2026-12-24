@@ -105,6 +105,8 @@ type Update10004 = [
   text: string,
   additional: {
     from?: string
+    title?: string
+    client_platform_info?: string
     marked_users?: Array<
       // Список упомянутых пиров, включая ответ на сообщение
       | [1, number[]]
@@ -142,6 +144,7 @@ type Update10004 = [
     attach1_kind?: string
     attach1_type?: MessagesMessageAttachmentType
     attach1?: string
+    attach1_product_id?: string
     attach2_type?: MessagesMessageAttachmentType
     attach2?: string
     // JSON-строка с объектом ReplyMessageId
@@ -203,7 +206,8 @@ type Update10007 = [
   type: 10007,
   peerId: number,
   lastCmid: number,
-  outUnreadCount: number
+  outUnreadCount: number,
+  lastMessageId: number
 ]
 
 // Удаление указанных флагов беседы
