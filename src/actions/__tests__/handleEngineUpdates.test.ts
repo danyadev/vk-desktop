@@ -1,18 +1,20 @@
 import {
+  apiFetchParallel,
   chatId,
   createApiUser,
+  createDiffContentResponse,
   createMessage,
   createPhoto,
-  apiFetchParallel,
+  expectDiffContent,
   seedConvo,
   timestamp,
   userId,
   viewerId
 } from './testUtils'
-import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { MessagesConversation } from 'services/contracts/api/objects/MessagesConversation'
 import { MessagesMessage } from 'services/contracts/api/objects/MessagesMessage'
+import { MessagesMessageAttachment } from 'services/contracts/api/objects/MessagesMessageAttachment.ts'
 import * as Attach from 'model/Attach'
 import * as Convo from 'model/Convo'
 import * as History from 'model/History'
@@ -20,22 +22,8 @@ import * as Message from 'model/Message'
 import * as Peer from 'model/Peer'
 import { useConvosStore } from 'store/convos'
 import { usePeersStore } from 'store/peers'
-import { useViewerStore } from 'store/viewer'
 import { handleEngineUpdates } from 'actions'
 import { PEER_FIELDS } from 'misc/constants'
-import { MessagesMessageAttachment } from 'services/contracts/api/objects/MessagesMessageAttachment.ts'
-
-beforeEach(() => {
-  setActivePinia(createPinia())
-
-  useViewerStore().id = viewerId
-  usePeersStore().peers.set(viewerId, Peer.mock(viewerId))
-
-  apiFetchParallel.mockReset()
-  apiFetchParallel.mockImplementation((methods) => {
-    throw new Error('Unexpected API request: ' + JSON.stringify(methods))
-  })
-})
 
 describe('10004 - New message - Conversation handling', () => {
   test('receiving and sending messages in a user convo', async () => {
@@ -304,41 +292,9 @@ describe('10004 — New message — Message data sufficiency', () => {
   }
 
   function mockDiffContent(peerId: Peer.Id, props: Partial<MessagesMessage>) {
-    const message: MessagesMessage = {
-      id: 101,
-      conversation_message_id: 11,
-      peer_id: peerId,
-      from_id: userId,
-      date: timestamp + 11,
-      text: '',
-      out: 0,
-      random_id: 0,
-      is_mentioned_user: false,
-      version: 1,
-      ...props
-    }
-
-    apiFetchParallel.mockResolvedValueOnce([
-      {
-        items: [{ peer_id: peerId, requested_messages: [message] }],
-        profiles: [createApiUser(userId)]
-      },
-      null, null, null
-    ])
-  }
-
-  function expectDiffContent(peerId: Peer.Id) {
-    expect(apiFetchParallel).toHaveBeenCalledExactlyOnceWith([
-      ['messages.getDiffContent', {
-        conversation_messages: JSON.stringify([{
-          peer_id: peerId,
-          updated_cmids: [11]
-        }]),
-        extended: 1,
-        fields: PEER_FIELDS
-      }],
-      0, 0, 0
-    ], { retries: Infinity })
+    apiFetchParallel.mockResolvedValueOnce(
+      createDiffContentResponse(peerId, 11, userId, props)
+    )
   }
 
   test('receiving a sticker inlined in an update', async () => {

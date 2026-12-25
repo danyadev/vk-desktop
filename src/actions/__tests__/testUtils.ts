@@ -78,40 +78,41 @@ beforeEach(() => {
   })
 })
 
-export function mockOutgoingDiffContent(
+export function createDiffContentResponse(
   peerId: Peer.Id,
   cmid: number,
+  authorId: Peer.UserId,
   props: Partial<MessagesMessage>
 ) {
   const message: MessagesMessage = {
     id: cmid + 90,
     conversation_message_id: cmid,
     peer_id: peerId,
-    from_id: viewerId,
+    from_id: authorId,
     date: timestamp + cmid,
     text: '',
-    out: 1,
+    out: authorId === viewerId ? 1 : 0,
     random_id: 0,
     is_mentioned_user: false,
     version: 1,
     ...props
   }
 
-  apiFetchParallel.mockResolvedValueOnce([
+  return [
     {
       items: [{
         peer_id: peerId,
         requested_messages: [message]
       }],
-      profiles: [createApiUser(viewerId)]
+      profiles: [createApiUser(authorId)]
     },
     null, null, null
-  ])
+  ]
 }
 
 export function expectDiffContent(
   peerId: Peer.Id,
-  cmid: number,
+  cmid = 11,
   invocation = 1
 ) {
   expect(apiFetchParallel).toHaveBeenCalledTimes(invocation)
