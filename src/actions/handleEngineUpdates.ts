@@ -497,7 +497,9 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
   const viewer = useViewerStore()
   const { peers } = usePeersStore()
   const { convos, lists } = useConvosStore()
+
   const draftReferencedCmids = collectDraftReferencedCmids()
+  const deletedCmidsByConvo = collectDeletedCmids(updates)
 
   const missingCmidsByConvo = new Map<Peer.Id, Set<Message.Cmid>>()
   const missingConvos = new Set<Peer.Id>()
@@ -527,7 +529,6 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
         const [, rawCmid, flags, rawPeerId] = update
         const peerId = rawPeerId && Peer.resolveId(rawPeerId)
         const cmid = Message.resolveCmid(rawCmid)
-
         if (!peerId) {
           break
         }
@@ -544,44 +545,8 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
             break
           }
 
-          // Список удаленных сообщений в текущем батче
-          const deletedCmids = new Set(
-            updates
-              .filter((update): update is IEngine.Update10002 => (
-                update[0] === 10002 &&
-                (update[2] & (Message.flags.deleted | Message.flags.spam)) > 0 &&
-                update[3] === peerId
-              ))
-              .map((update) => Message.resolveCmid(update[1]))
-          )
-
-          let isLastMessageMissing = true
-          for (let i = convo.history.length - 1; i >= 0; i--) {
-            const node = convo.history[i]
-            if (!node) {
-              continue
-            }
-
-            // Мы наткнулись на незагруженную часть истории, значит последнее сообщение в чате
-            // после удаления нам будет неизвестно
-            if (node.kind === 'Gap') {
-              break
-            }
-
-            // Мы нашли первое неудаленное сообщение, которое станет последним в чате
-            if (!deletedCmids.has(node.item.cmid)) {
-              isLastMessageMissing = false
-              break
-            }
-
-            // Все сообщения в чате удалены, гэпов в истории нет -> чат просто станет пустым
-            if (i === 0) {
-              isLastMessageMissing = false
-              break
-            }
-          }
-
-          if (isLastMessageMissing) {
+          const deletedCmids = deletedCmidsByConvo.get(peerId)
+          if (deletedCmids && isLastMessageMissingAfterDeletion(convo, deletedCmids)) {
             missingConvos.add(peerId)
           }
         }
@@ -592,7 +557,6 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
         const [, rawCmid, flags, rawPeerId] = update
         const peerId = rawPeerId && Peer.resolveId(rawPeerId)
         const cmid = Message.resolveCmid(rawCmid)
-
         if (!peerId) {
           break
         }
@@ -645,8 +609,17 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
         // Однако возможна и ситуация, когда у движка просто в моменте не оказалось сообщения
         if (IEngine.isIncompleteUpdate(update)) {
           if (maybeMissingMessage) {
-            missingConvos.add(peerId)
-            addMissingCmid(peerId, cmid)
+            const isDeletedAfterward = deletedCmidsByConvo.get(peerId)?.has(cmid)
+            if (!isDeletedAfterward) {
+              addMissingCmid(peerId, cmid)
+            }
+            if (eventId === 10004 && (isDeletedAfterward || !convo)) {
+              // This event doesn't have enough data to reconstruct a message, so the handler
+              // can't update the convo state. Although deleting the message afterward
+              // should cancel out its effects, subsequent events may assume those changes
+              // were already applied (e.g. the message deletion event decrements unreadCount)
+              missingConvos.add(peerId)
+            }
           }
           break
         }
@@ -813,6 +786,52 @@ function collectMissingData(updates: IEngine.Update[]): MissingDataMeta {
     missingUsers,
     missingGroups
   }
+}
+
+function collectDeletedCmids(updates: IEngine.Update[]) {
+  const deletedCmidsByConvo = new Map<Peer.Id, Set<Message.Cmid>>()
+
+  for (const update of updates) {
+    if (update[0] !== 10002 && update[0] !== 10003) {
+      continue
+    }
+
+    const [eventId, rawCmid, flags, rawPeerId] = update
+    if (!rawPeerId || !(flags & (Message.flags.deleted | Message.flags.spam))) {
+      continue
+    }
+
+    const peerId = Peer.resolveId(rawPeerId)
+    const cmid = Message.resolveCmid(rawCmid)
+    const cmids = getMapValueOrCompute(deletedCmidsByConvo, peerId, () => new Set())
+
+    if (eventId === 10002) {
+      cmids.add(cmid)
+    } else {
+      cmids.delete(cmid)
+    }
+  }
+
+  return deletedCmidsByConvo
+}
+
+function isLastMessageMissingAfterDeletion(
+  convo: Convo.Convo,
+  deletedCmids: Set<Message.Cmid>
+): boolean {
+  for (let i = convo.history.length - 1; i >= 0; i--) {
+    const node = convo.history[i]!
+
+    if (node.kind === 'Gap') {
+      return true
+    }
+
+    if (!deletedCmids.has(node.item.cmid)) {
+      return false
+    }
+  }
+
+  return false
 }
 
 export async function loadMissingData({

@@ -496,7 +496,7 @@ describe('10004 — New message — Message data sufficiency', () => {
     }))
   })
 
-  test('receiving a sticker reaction to a story', async () => {
+  test('sending a sticker reaction to a story', async () => {
     const convo = seedLoadedConvo(userId)
 
     const sticker = {
@@ -747,12 +747,17 @@ describe('10004 — New message — Message data sufficiency', () => {
         { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 0, 101, 0]
     ])
 
-    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, viewerId, {
+    const message = Convo.lastMessage(convo) as Message.Normal
+    expect(message).toEqual(createMessage(chatId, 11, viewerId, {
       replyMessage: {
         ...Message.toForeign(previous, Message.resolveCmid(11)),
         replyMessage: Message.toForeign(original, Message.resolveCmid(11))
       }
     }))
+    expect(message.replyMessage?.cmid).toBe(10)
+    expect(message.replyMessage?.rootCmid).toBe(11)
+    expect(message.replyMessage?.replyMessage?.cmid).toBe(5)
+    expect(message.replyMessage?.replyMessage?.rootCmid).toBe(11)
   })
 
   test('replying to a cached forwarded message', async () => {
@@ -774,12 +779,118 @@ describe('10004 — New message — Message data sufficiency', () => {
         { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 0, 101, 0]
     ])
 
-    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, viewerId, {
+    const message = Convo.lastMessage(convo) as Message.Normal
+    expect(message).toEqual(createMessage(chatId, 11, viewerId, {
       replyMessage: {
         ...Message.toForeign(previous, Message.resolveCmid(11)),
         forwardedMessages: [Message.toForeign(original, Message.resolveCmid(11))]
       }
     }))
+    expect(message.replyMessage?.cmid).toBe(10)
+    expect(message.replyMessage?.rootCmid).toBe(11)
+    expect(message.replyMessage?.forwardedMessages?.[0]?.cmid).toBe(9)
+    expect(message.replyMessage?.forwardedMessages?.[0]?.rootCmid).toBe(11)
+  })
+})
+
+describe('Incomplete message updates', () => {
+  test('sending, updating, editing and deleting a message while disconnected', async () => {
+    const previous = createMessage(chatId, 10, viewerId)
+    const convo = seedConvo(chatId, {
+      history: [
+        History.toGap(1, 9),
+        History.toItem(previous.cmid, previous)
+      ],
+      inReadBy: previous.cmid,
+      outReadBy: previous.cmid,
+      minorSortId: 100
+    })
+
+    const apiConvo: MessagesConversation = {
+      peer: { id: chatId, type: 'chat' },
+      sort_id: { major_id: 0, minor_id: 100 },
+      last_message_id: 100,
+      last_conversation_message_id: 10,
+      in_read: 100,
+      out_read: 100,
+      in_read_cmid: 10,
+      out_read_cmid: 10,
+      can_write: { allowed: true },
+      version: 1,
+      chat_settings: {
+        title: 'Test Chat',
+        owner_id: viewerId,
+        state: 'in',
+        acl: {
+          can_change_info: true,
+          can_change_invite_link: true,
+          can_change_pin: true,
+          can_invite: true,
+          can_promote_users: true,
+          can_see_invite_link: true,
+          can_moderate: true,
+          can_copy_chat: false,
+          can_call: true,
+          can_use_mass_mentions: true,
+          can_forward_messages: true
+        }
+      }
+    }
+
+    const apiMessage: MessagesMessage = {
+      id: 100,
+      conversation_message_id: 10,
+      peer_id: chatId,
+      from_id: viewerId,
+      date: timestamp + 10,
+      text: 'Message 10',
+      out: 1,
+      random_id: 0,
+      is_mentioned_user: false,
+      version: 1
+    }
+
+    fetchParallel.mockResolvedValueOnce([
+      null,
+      {
+        count: 1,
+        items: [apiConvo],
+        last_messages: [apiMessage],
+        profiles: [createApiUser(viewerId)]
+      },
+      null,
+      null
+    ])
+
+    await handleEngineUpdates([
+      [10004, 11, 8227, 101, chatId],
+      [10018, 11, 8227, chatId],
+      [10005, 11, 8227, chatId],
+      [10002, 11, 131200, chatId, 101],
+      [21, chatId, 100],
+      [602, chatId, 0]
+    ])
+
+    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
+      0,
+      ['messages.getConversationsById', {
+        peer_ids: String(chatId),
+        with_last_messages: 1,
+        extended: 1,
+        fields: PEER_FIELDS
+      }],
+      0,
+      0
+    ], { retries: Infinity })
+
+    expect(convo.history).toEqual([
+      History.toGap(1, 9),
+      History.toItem(previous.cmid, previous)
+    ])
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(10)
+    expect(convo.unreadCount).toBe(0)
+    expect(convo.minorSortId).toBe(100)
   })
 })
 
