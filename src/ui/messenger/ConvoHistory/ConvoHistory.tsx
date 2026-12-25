@@ -287,7 +287,7 @@ export const ConvoHistory = defineComponent<Props>((props) => {
             ) : null}
 
             <div class="ConvoHistory__footer">
-              {!gapAfter && !cmidAfterWindow && typingUsers && isNonEmptyArray(typingUsers) && (
+              {!gapAfter && !cmidAfterWindow && isNonEmptyArray(typingUsers) && (
                 <ConvoTyping
                   typingUsers={typingUsers}
                   namesLimit={convo.kind === 'ChatConvo' ? undefined : 0}

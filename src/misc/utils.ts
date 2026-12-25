@@ -38,8 +38,8 @@ export function isObject(obj: unknown): obj is object {
   return Object.prototype.toString.call(obj) === '[object Object]'
 }
 
-export function isNonEmptyArray<T>(array: T[]): array is NonEmptyArray<T> {
-  return array.length > 0
+export function isNonEmptyArray<T>(array?: T[]): array is NonEmptyArray<T> {
+  return !!array && array.length > 0
 }
 
 export function sleep(milliseconds: number, signal?: AbortSignal) {

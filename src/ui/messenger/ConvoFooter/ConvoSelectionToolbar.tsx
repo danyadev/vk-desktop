@@ -35,7 +35,7 @@ export const ConvoSelectionToolbar = defineComponent<Props>((props) => {
     const messages = props.selectedMessages
       .filter((message): message is Message.Normal => message.kind === 'Normal')
       .sort((a, b) => a.cmid - b.cmid)
-      .map(Message.toForeign)
+      .map((message) => Message.toForeign(message))
 
     if (!isNonEmptyArray(messages) || messages.length !== props.selectedMessages.length) return
 

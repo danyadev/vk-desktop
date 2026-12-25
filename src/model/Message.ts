@@ -1,7 +1,7 @@
 import * as Attach from 'model/Attach'
 import * as Convo from 'model/Convo'
 import * as Peer from 'model/Peer'
-import { NonEmptyArray, Opaque } from 'misc/utils'
+import { isNonEmptyArray, NonEmptyArray, Opaque } from 'misc/utils'
 
 export type Cmid = Opaque<number, Message>
 
@@ -142,13 +142,25 @@ export function isUnread(message: Message | Foreign, convo: Convo.Convo): boolea
     : message.cmid > convo.inReadBy
 }
 
-export function toForeign(message: Normal): Foreign {
-  return {
+export function toForeign(message: Normal, rootCmid = message.cmid): Foreign {
+  function withRoot(foreign: Foreign): Foreign {
+    const forwardedMessages = foreign.forwardedMessages?.map(withRoot)
+
+    return {
+      ...foreign,
+      rootPeerId: message.peerId,
+      rootCmid,
+      replyMessage: foreign.replyMessage && withRoot(foreign.replyMessage),
+      forwardedMessages: isNonEmptyArray(forwardedMessages) ? forwardedMessages : undefined
+    }
+  }
+
+  return withRoot({
     kind: 'Foreign',
     peerId: message.peerId,
     cmid: message.cmid,
     rootPeerId: message.peerId,
-    rootCmid: message.cmid,
+    rootCmid,
     authorId: message.authorId,
     isOut: message.isOut,
     sentAt: message.sentAt,
@@ -158,7 +170,7 @@ export function toForeign(message: Normal): Foreign {
     forwardedMessages: message.forwardedMessages,
     editedAt: message.editedAt,
     isUnavailable: false
-  }
+  })
 }
 
 export function toPinned(message: Normal): Pinned {

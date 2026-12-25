@@ -17,6 +17,8 @@ const API_MESSENGER_RATE_LIMIT = { capacity: 9, window: 2000 }
 const METHODS_TO_BE_FETCHED_WITH_OFFICIAL_TOKEN: Array<keyof Methods> = [
   'messages.getConversations',
   'messages.getConversationsById',
+  'messages.getHistory',
+  'messages.getByConversationMessageId',
   'messages.getDiffContent',
   'messages.getDiff',
   'messages.getLongPollServer',

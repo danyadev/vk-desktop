@@ -64,7 +64,7 @@ export function fromApiMessage(message: MessagesMessage): Message.Confirmed {
       baseMessage.peerId,
       baseMessage.cmid
     ),
-    // is_mentioned_user is false when replying to viewer's message,
+    // is_mentioned_user is false in getDiffContent response when replying to viewer's message,
     // though engine still sends viewer's id in marked_users
     hasMentioned: message.is_mentioned_user || isRepliedToViewerMessage,
     ...baseMessage
@@ -190,10 +190,7 @@ export function fromEngineMessage(
     const replyCmid = Message.resolveCmid(replyId.conversation_message_id)
     const message = Convo.findMessage(convo, replyCmid)
     if (message?.kind === 'Normal') {
-      replyMessage = {
-        ...Message.toForeign(message),
-        rootCmid: baseMessage.cmid
-      }
+      replyMessage = Message.toForeign(message, baseMessage.cmid)
     }
   }
 

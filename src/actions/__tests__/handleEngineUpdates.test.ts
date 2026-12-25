@@ -313,7 +313,7 @@ describe('10004 - New message - Conversation handling', () => {
 })
 
 describe('10004 — New message — Message data sufficiency', () => {
-  function seedReceivingConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
+  function seedLoadedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
     const previous = createMessage(peerId, 10, viewerId)
 
     usePeersStore().peers.set(userId, Peer.mock(userId))
@@ -400,7 +400,7 @@ describe('10004 — New message — Message data sufficiency', () => {
   }
 
   test('receiving a sticker inlined in an update', async () => {
-    const convo = seedReceivingConvo(userId)
+    const convo = seedLoadedConvo(userId)
 
     const images: Attach.ImageList = [{
       url: 'https://example.com/sticker',
@@ -428,7 +428,7 @@ describe('10004 — New message — Message data sufficiency', () => {
             images_with_background: imagesWithBackground
           }
         }])
-      }, 123, 101, 0]
+      }, 0, 101, 0]
     ])
     await handleEngineUpdates([
       [80, 3, 3, 0, 0, 2, 2, 5, 1, 1],
@@ -437,7 +437,6 @@ describe('10004 — New message — Message data sufficiency', () => {
 
     expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, userId, {
       text: '',
-      randomId: 123,
       attaches: {
         sticker: {
           kind: 'Sticker',
@@ -450,15 +449,141 @@ describe('10004 — New message — Message data sufficiency', () => {
     }))
   })
 
+  test('receiving a voice message inlined in an update', async () => {
+    const convo = seedLoadedConvo(userId)
+    const waveform = [7, 8, 0, 22, 31, 10]
+
+    await handleEngineUpdates([
+      [10004, 11, 33, 101, userId, timestamp + 11, '', {}, {
+        attach1: `${userId}_1`,
+        attach1_type: 'doc',
+        attach1_kind: 'audiomsg',
+        attachments_count: '1',
+        attachments: JSON.stringify([{
+          type: 'audio_message',
+          audio_message: {
+            id: 1,
+            owner_id: userId,
+            access_key: 'key',
+            duration: 3,
+            waveform,
+            link_mp3: 'https://example.com/voice.mp3',
+            link_ogg: 'https://example.com/voice.ogg',
+            locale: '',
+            is_recognized: 0
+          }
+        }])
+      }, 0, 101, 0]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, userId, {
+      text: '',
+      attaches: {
+        voice: {
+          kind: 'Voice',
+          id: 1,
+          ownerId: userId,
+          accessKey: 'key',
+          duration: 3,
+          waveform,
+          linkMp3: 'https://example.com/voice.mp3',
+          linkOgg: 'https://example.com/voice.ogg',
+          wasListened: false,
+          transcript: '',
+          transcriptState: 'not_started'
+        }
+      }
+    }))
+  })
+
+  test('receiving a sticker reaction to a story', async () => {
+    const convo = seedLoadedConvo(userId)
+
+    const sticker = {
+      sticker_id: 57183,
+      product_id: 1168
+    }
+
+    const apiStory: MessagesMessageAttachment = {
+      type: 'story',
+      story: {
+        id: 456311229,
+        owner_id: userId,
+        type: 'video'
+      }
+    }
+
+    mockDiffContent(userId, {
+      from_id: viewerId,
+      out: 1,
+      attachments: [
+        {
+          type: 'sticker',
+          sticker: {
+            ...sticker,
+            inner_type: 'base_sticker_new',
+            is_allowed: false
+          }
+        },
+        apiStory
+      ]
+    })
+
+    await handleEngineUpdates([
+      [10004, 11, 3, 101, userId, timestamp + 11, '', {}, {
+        attach1: String(sticker.sticker_id),
+        attach1_product_id: String(sticker.product_id),
+        attach1_type: 'sticker',
+        attach2: `${userId}_456311229`,
+        attach2_type: 'story',
+        attachments_count: '2',
+        attachments: JSON.stringify([{
+          type: 'sticker',
+          sticker: {
+            ...sticker,
+            images: [{
+              url: 'https://example.com/sticker',
+              width: 128,
+              height: 128
+            }],
+            images_with_background: [{
+              url: 'https://example.com/sticker-background',
+              width: 128,
+              height: 128
+            }]
+          }
+        }])
+      }, 0, 101, 0]
+    ])
+
+    expectDiffContent(userId)
+
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, viewerId, {
+      text: '',
+      attaches: {
+        sticker: {
+          kind: 'Sticker',
+          id: sticker.sticker_id,
+          packId: sticker.product_id
+        },
+        unknown: [{
+          kind: 'Unknown',
+          type: 'story',
+          raw: apiStory
+        }]
+      }
+    }))
+  })
+
   test('receiving a photo', async () => {
-    const convo = seedReceivingConvo(userId)
+    const convo = seedLoadedConvo(userId)
     const photo = createPhoto(1)
 
     mockDiffContent(userId, { attachments: [photo.api] })
 
     await handleEngineUpdates([
       [10004, 11, 33, 101, userId, timestamp + 11, '', {},
-        { attach1_type: 'photo', attach1: `${userId}_1` }, 123, 101, 0]
+        { attach1_type: 'photo', attach1: `${userId}_1` }, 0, 101, 0]
     ])
 
     expectDiffContent(userId)
@@ -472,7 +597,7 @@ describe('10004 — New message — Message data sufficiency', () => {
 
   test('receiving a reply to a cached message', async () => {
     const previous = createMessage(chatId, 10, viewerId)
-    const convo = seedReceivingConvo(chatId, {
+    const convo = seedLoadedConvo(chatId, {
       history: [
         History.toGap(1, 9),
         History.toItem(previous.cmid, previous)
@@ -483,7 +608,7 @@ describe('10004 — New message — Message data sufficiency', () => {
       [12, chatId, 17408],
       [10004, 11, 2629633, 101, chatId, timestamp + 11, 'Message 11',
         { from: String(userId), marked_users: [[1, [viewerId]]] },
-        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 123, 101, 0]
+        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 0, 101, 0]
     ])
     await handleEngineUpdates([
       [80, 3, 3, 0, 0, 2, 2, 5, 1, 1],
@@ -491,7 +616,6 @@ describe('10004 — New message — Message data sufficiency', () => {
     ])
 
     expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
-      randomId: 123,
       replyMessage: {
         ...Message.toForeign(previous),
         rootCmid: Message.resolveCmid(11)
@@ -502,7 +626,7 @@ describe('10004 — New message — Message data sufficiency', () => {
 
   test('receiving a reply to an uncached message', async () => {
     const previous = createMessage(chatId, 10, viewerId)
-    const convo = seedReceivingConvo(chatId, {
+    const convo = seedLoadedConvo(chatId, {
       history: [
         History.toGap(1, 9),
         History.toItem(previous.cmid, previous)
@@ -523,7 +647,7 @@ describe('10004 — New message — Message data sufficiency', () => {
     await handleEngineUpdates([
       [10004, 11, 2629633, 101, chatId, timestamp + 11, 'Message 11',
         { from: String(userId), marked_users: [[1, [viewerId]]] },
-        { fwd: '0_0', reply: '{"conversation_message_id":5}' }, 123, 101, 0]
+        { fwd: '0_0', reply: '{"conversation_message_id":5}' }, 0, 101, 0]
     ])
 
     expectDiffContent(chatId)
@@ -540,7 +664,7 @@ describe('10004 — New message — Message data sufficiency', () => {
     const previous = createMessage(chatId, 10, userId)
     const photo = createPhoto(1)
 
-    const convo = seedReceivingConvo(chatId, {
+    const convo = seedLoadedConvo(chatId, {
       history: [History.toItem(previous.cmid, previous)]
     })
 
@@ -560,8 +684,8 @@ describe('10004 — New message — Message data sufficiency', () => {
         attach1: `${userId}_1`,
         attach1_type: 'photo',
         fwd: '0_0',
-        reply: '{"conversation_message_id":9}'
-      }, 123, 101, 0]
+        reply: '{"conversation_message_id":10}'
+      }, 0, 101, 0]
     ])
 
     expectDiffContent(chatId)
@@ -578,7 +702,7 @@ describe('10004 — New message — Message data sufficiency', () => {
   })
 
   test('receiving a forwarded message', async () => {
-    const convo = seedReceivingConvo(chatId)
+    const convo = seedLoadedConvo(chatId)
 
     mockDiffContent(chatId, {
       fwd_messages: [{
@@ -602,6 +726,59 @@ describe('10004 — New message — Message data sufficiency', () => {
         ...Message.toForeign(createMessage(chatId, 5, viewerId)),
         rootCmid: Message.resolveCmid(11)
       }]
+    }))
+  })
+
+  test('replying to a cached reply', async () => {
+    const original = createMessage(chatId, 5, viewerId)
+    const previous = createMessage(chatId, 10, viewerId, {
+      replyMessage: Message.toForeign(original, Message.resolveCmid(10))
+    })
+
+    const convo = seedLoadedConvo(chatId, {
+      history: [
+        History.toGap(1, 9),
+        History.toItem(previous.cmid, previous)
+      ]
+    })
+
+    await handleEngineUpdates([
+      [10004, 11, 2105379, 101, chatId, timestamp + 11, 'Message 11', { from: String(viewerId) },
+        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 0, 101, 0]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, viewerId, {
+      replyMessage: {
+        ...Message.toForeign(previous, Message.resolveCmid(11)),
+        replyMessage: Message.toForeign(original, Message.resolveCmid(11))
+      }
+    }))
+  })
+
+  test('replying to a cached forwarded message', async () => {
+    const original = createMessage(chatId, 9, viewerId)
+    const previous = createMessage(chatId, 10, viewerId, {
+      forwardedMessages: [Message.toForeign(original, Message.resolveCmid(10))]
+    })
+
+    const convo = seedLoadedConvo(chatId, {
+      history: [
+        History.toItem(original.cmid, original),
+        History.toItem(previous.cmid, previous)
+      ]
+    })
+
+    await handleEngineUpdates([
+      [10004, 11, 2105379, 101, chatId, timestamp + 11, 'Message 11',
+        { from: String(viewerId) },
+        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 0, 101, 0]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, viewerId, {
+      replyMessage: {
+        ...Message.toForeign(previous, Message.resolveCmid(11)),
+        forwardedMessages: [Message.toForeign(original, Message.resolveCmid(11))]
+      }
     }))
   })
 })

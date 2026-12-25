@@ -463,10 +463,6 @@ function isEngineMessageInsufficient(
   // Поэтому просто проверяем, что в сообщении только одно вложение и оно есть в attachments,
   // иначе считаем что данных недостаточно
   if (attachments.attach1_type) {
-    if (attachments.attach2_type) {
-      return true
-    }
-
     if (!attachments.attachments || attachments.attachments_count !== '1') {
       return true
     }

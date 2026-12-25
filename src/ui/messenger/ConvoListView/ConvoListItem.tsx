@@ -119,7 +119,7 @@ export const ConvoListItem = defineComponent<Props>((props) => {
         </div>
 
         <div class="ConvoListItem__message" title={messageTitle.value}>
-          {typingUsers && isNonEmptyArray(typingUsers) ? (
+          {isNonEmptyArray(typingUsers) ? (
             <ConvoTyping
               class="ConvoListItem__typing"
               typingUsers={typingUsers}
