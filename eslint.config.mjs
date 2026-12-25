@@ -377,7 +377,7 @@ export default defineConfig([
   },
 
   {
-    files: ['**/*.test.ts'],
+    files: ['**/__tests__/**/*.ts'],
     rules: {
       '@stylistic/list-style': ['error', {
         overrides: {

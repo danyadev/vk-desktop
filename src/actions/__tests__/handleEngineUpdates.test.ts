@@ -1,8 +1,18 @@
+import {
+  chatId,
+  createApiUser,
+  createMessage,
+  createPhoto,
+  apiFetchParallel,
+  seedConvo,
+  timestamp,
+  userId,
+  viewerId
+} from './testUtils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { MessagesConversation } from 'services/contracts/api/objects/MessagesConversation'
 import { MessagesMessage } from 'services/contracts/api/objects/MessagesMessage'
-import { UsersUser } from 'services/contracts/api/objects/UsersUser'
 import * as Attach from 'model/Attach'
 import * as Convo from 'model/Convo'
 import * as History from 'model/History'
@@ -15,48 +25,14 @@ import { handleEngineUpdates } from 'actions'
 import { PEER_FIELDS } from 'misc/constants'
 import { MessagesMessageAttachment } from 'services/contracts/api/objects/MessagesMessageAttachment.ts'
 
-vi.hoisted(() => {
-  vi.stubGlobal('localStorage', {
-    getItem: () => null,
-    setItem: () => { /* noop */ }
-  })
-})
-
-const fetchParallel = vi.hoisted(
-  () => vi.fn<(methods: unknown[], options: { retries: number }) => Promise<unknown[]>>()
-)
-
-vi.mock('services', () => ({
-  useServices: () => ({
-    api: {
-      buildMethod: (method: string, params: object) => [method, params],
-      fetchParallel: (methods: unknown[], options: { retries: number }) => {
-        if (!methods.some(Boolean)) {
-          return Promise.resolve(methods.map(() => null))
-        }
-
-        return fetchParallel(methods, options)
-      }
-    },
-    engine: {
-      retryOnFailure: <T>(fn: () => T) => fn()
-    }
-  })
-}))
-
-const viewerId = Peer.resolveRealId(1, 'User')
-const userId = Peer.resolveRealId(2, 'User')
-const chatId = Peer.resolveRealId(1, 'Chat')
-const timestamp = 1700000000
-
 beforeEach(() => {
   setActivePinia(createPinia())
 
   useViewerStore().id = viewerId
   usePeersStore().peers.set(viewerId, Peer.mock(viewerId))
 
-  fetchParallel.mockReset()
-  fetchParallel.mockImplementation((methods) => {
+  apiFetchParallel.mockReset()
+  apiFetchParallel.mockImplementation((methods) => {
     throw new Error('Unexpected API request: ' + JSON.stringify(methods))
   })
 })
@@ -222,7 +198,7 @@ describe('10004 - New message - Conversation handling', () => {
       version: 1
     }
 
-    fetchParallel.mockResolvedValueOnce([
+    apiFetchParallel.mockResolvedValueOnce([
       null,
       { count: 1, items: [apiConvo], last_messages: [apiMessage], profiles: [user] },
       null,
@@ -237,7 +213,7 @@ describe('10004 - New message - Conversation handling', () => {
       [10004, 11, 33, 103, userId, timestamp + 11, 'Message 11', {}, {}, 123, 103, 0]
     ])
 
-    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
+    expect(apiFetchParallel).toHaveBeenCalledExactlyOnceWith([
       0,
       ['messages.getConversationsById', {
         peer_ids: String(userId),
@@ -277,7 +253,7 @@ describe('10004 - New message - Conversation handling', () => {
       minorSortId: 100
     })
 
-    fetchParallel.mockResolvedValueOnce([
+    apiFetchParallel.mockResolvedValueOnce([
       null, null, [createApiUser(userId)], null
     ])
 
@@ -293,7 +269,7 @@ describe('10004 - New message - Conversation handling', () => {
       [507, [13, 1, 1], [14, 4, 3]]
     ])
 
-    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
+    expect(apiFetchParallel).toHaveBeenCalledExactlyOnceWith([
       0,
       0,
       ['users.get', { user_ids: String(userId), fields: PEER_FIELDS }],
@@ -342,7 +318,7 @@ describe('10004 — New message — Message data sufficiency', () => {
       ...props
     }
 
-    fetchParallel.mockResolvedValueOnce([
+    apiFetchParallel.mockResolvedValueOnce([
       {
         items: [{ peer_id: peerId, requested_messages: [message] }],
         profiles: [createApiUser(userId)]
@@ -352,7 +328,7 @@ describe('10004 — New message — Message data sufficiency', () => {
   }
 
   function expectDiffContent(peerId: Peer.Id) {
-    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
+    expect(apiFetchParallel).toHaveBeenCalledExactlyOnceWith([
       ['messages.getDiffContent', {
         conversation_messages: JSON.stringify([{
           peer_id: peerId,
@@ -363,40 +339,6 @@ describe('10004 — New message — Message data sufficiency', () => {
       }],
       0, 0, 0
     ], { retries: Infinity })
-  }
-
-  function createPhoto(id: number, ownerId: Peer.OwnerId = userId) {
-    const image = {
-      type: 'base' as const,
-      url: `https://example.com/photo${id}`,
-      width: 640,
-      height: 480
-    }
-
-    const api: MessagesMessageAttachment = {
-      type: 'photo',
-      photo: {
-        id,
-        owner_id: ownerId,
-        album_id: -3,
-        date: timestamp,
-        has_tags: false,
-        access_key: 'key',
-        orig_photo: image,
-        sizes: [image]
-      }
-    }
-
-    const model: Attach.Photo = {
-      kind: 'Photo',
-      id,
-      ownerId,
-      accessKey: 'key',
-      image,
-      sizes: new Map([['base', image]])
-    }
-
-    return { api, model }
   }
 
   test('receiving a sticker inlined in an update', async () => {
@@ -850,7 +792,7 @@ describe('Incomplete message updates', () => {
       version: 1
     }
 
-    fetchParallel.mockResolvedValueOnce([
+    apiFetchParallel.mockResolvedValueOnce([
       null,
       {
         count: 1,
@@ -871,7 +813,7 @@ describe('Incomplete message updates', () => {
       [602, chatId, 0]
     ])
 
-    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
+    expect(apiFetchParallel).toHaveBeenCalledExactlyOnceWith([
       0,
       ['messages.getConversationsById', {
         peer_ids: String(chatId),
@@ -893,53 +835,3 @@ describe('Incomplete message updates', () => {
     expect(convo.minorSortId).toBe(100)
   })
 })
-
-function createMessage(
-  peerId: Peer.Id,
-  cmid: number,
-  authorId: Peer.OwnerId,
-  props: Partial<Message.Normal> = {}
-): Message.Normal {
-  return {
-    kind: 'Normal',
-    peerId,
-    cmid: Message.resolveCmid(cmid),
-    authorId,
-    isOut: authorId === viewerId,
-    sentAt: (timestamp + cmid) * 1000,
-    editedAt: undefined,
-    randomId: 0,
-    text: 'Message ' + cmid,
-    attaches: {},
-    replyMessage: undefined,
-    forwardedMessages: undefined,
-    hasMentioned: false,
-    ...props
-  }
-}
-
-function seedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
-  const { convos } = useConvosStore()
-
-  usePeersStore().peers.set(peerId, Peer.mock(peerId))
-  convos.set(peerId, {
-    ...Convo.mock(peerId),
-    canWrite: { allowed: true, reason: undefined },
-    ...props
-  })
-
-  return convos.get(peerId)!
-}
-
-function createApiUser(id: Peer.UserId): UsersUser {
-  return {
-    id,
-    first_name: 'Test',
-    first_name_acc: 'Test',
-    last_name: 'User',
-    last_name_acc: 'User',
-    is_closed: false,
-    can_access_closed: true,
-    sex: 0
-  }
-}
