@@ -190,7 +190,10 @@ export function fromEngineMessage(
     const replyCmid = Message.resolveCmid(replyId.conversation_message_id)
     const message = Convo.findMessage(convo, replyCmid)
     if (message?.kind === 'Normal') {
-      replyMessage = Message.toForeign(message)
+      replyMessage = {
+        ...Message.toForeign(message),
+        rootCmid: baseMessage.cmid
+      }
     }
   }
 

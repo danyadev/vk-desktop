@@ -23,6 +23,7 @@ export type MessagesMessage = {
   out: 0 | 1
   payload?: string
   peer_id: number
+  /** Note: Always 0 for incoming messages, unlike the engine behavior */
   random_id?: number
   ref?: string
   ref_source?: string
@@ -44,6 +45,7 @@ export type MessagesMessage = {
   pinned_at?: number
   is_silent?: boolean
   from_app_id?: number
+  /** Note: the value is false when replying to the viewer's message */
   is_mentioned_user: boolean
   is_unavailable?: boolean
   version: number

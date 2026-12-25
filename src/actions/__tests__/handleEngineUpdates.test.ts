@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { MessagesConversation } from 'services/contracts/api/objects/MessagesConversation'
 import { MessagesMessage } from 'services/contracts/api/objects/MessagesMessage'
 import { UsersUser } from 'services/contracts/api/objects/UsersUser'
+import * as Attach from 'model/Attach'
 import * as Convo from 'model/Convo'
 import * as History from 'model/History'
 import * as Message from 'model/Message'
@@ -12,6 +13,7 @@ import { usePeersStore } from 'store/peers'
 import { useViewerStore } from 'store/viewer'
 import { handleEngineUpdates } from 'actions'
 import { PEER_FIELDS } from 'misc/constants'
+import { MessagesMessageAttachment } from 'services/contracts/api/objects/MessagesMessageAttachment.ts'
 
 vi.hoisted(() => {
   vi.stubGlobal('localStorage', {
@@ -59,57 +61,7 @@ beforeEach(() => {
   })
 })
 
-function createMessage(
-  peerId: Peer.Id,
-  cmid: number,
-  authorId: Peer.OwnerId,
-  props: Partial<Message.Normal> = {}
-): Message.Normal {
-  return {
-    kind: 'Normal',
-    peerId,
-    cmid: Message.resolveCmid(cmid),
-    authorId,
-    isOut: authorId === viewerId,
-    sentAt: (timestamp + cmid) * 1000,
-    editedAt: undefined,
-    randomId: 0,
-    text: 'Message ' + cmid,
-    attaches: {},
-    replyMessage: undefined,
-    forwardedMessages: undefined,
-    hasMentioned: false,
-    ...props
-  }
-}
-
-function seedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
-  const { convos } = useConvosStore()
-
-  usePeersStore().peers.set(peerId, Peer.mock(peerId))
-  convos.set(peerId, {
-    ...Convo.mock(peerId),
-    canWrite: { allowed: true, reason: undefined },
-    ...props
-  })
-
-  return convos.get(peerId)!
-}
-
-function createApiUser(id: Peer.UserId): UsersUser {
-  return {
-    id,
-    first_name: 'Test',
-    first_name_acc: 'Test',
-    last_name: 'User',
-    last_name_acc: 'User',
-    is_closed: false,
-    can_access_closed: true,
-    sex: 0
-  }
-}
-
-describe('10004 — New message', () => {
+describe('10004 - New message - Conversation handling', () => {
   test('receiving and sending messages in a user convo', async () => {
     const previous = createMessage(userId, 10, viewerId)
     const incoming = createMessage(userId, 11, userId, { randomId: 123 })
@@ -359,3 +311,347 @@ describe('10004 — New message', () => {
     expect(convo.outReadBy).toBe(11)
   })
 })
+
+describe('10004 — New message — Message data sufficiency', () => {
+  function seedReceivingConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
+    const previous = createMessage(peerId, 10, viewerId)
+
+    usePeersStore().peers.set(userId, Peer.mock(userId))
+
+    return seedConvo(peerId, {
+      history: [History.toItem(previous.cmid, previous)],
+      inReadBy: previous.cmid,
+      outReadBy: previous.cmid,
+      minorSortId: 100,
+      ...props
+    })
+  }
+
+  function mockDiffContent(peerId: Peer.Id, props: Partial<MessagesMessage>) {
+    const message: MessagesMessage = {
+      id: 101,
+      conversation_message_id: 11,
+      peer_id: peerId,
+      from_id: userId,
+      date: timestamp + 11,
+      text: '',
+      out: 0,
+      random_id: 0,
+      is_mentioned_user: false,
+      version: 1,
+      ...props
+    }
+
+    fetchParallel.mockResolvedValueOnce([
+      {
+        items: [{ peer_id: peerId, requested_messages: [message] }],
+        profiles: [createApiUser(userId)]
+      },
+      null, null, null
+    ])
+  }
+
+  function expectDiffContent(peerId: Peer.Id) {
+    expect(fetchParallel).toHaveBeenCalledExactlyOnceWith([
+      ['messages.getDiffContent', {
+        conversation_messages: JSON.stringify([{
+          peer_id: peerId,
+          updated_cmids: [11]
+        }]),
+        extended: 1,
+        fields: PEER_FIELDS
+      }],
+      0, 0, 0
+    ], { retries: Infinity })
+  }
+
+  function createPhoto(id: number, ownerId: Peer.OwnerId = userId) {
+    const image = {
+      type: 'base' as const,
+      url: `https://example.com/photo${id}`,
+      width: 640,
+      height: 480
+    }
+
+    const api: MessagesMessageAttachment = {
+      type: 'photo',
+      photo: {
+        id,
+        owner_id: ownerId,
+        album_id: -3,
+        date: timestamp,
+        has_tags: false,
+        access_key: 'key',
+        orig_photo: image,
+        sizes: [image]
+      }
+    }
+
+    const model: Attach.Photo = {
+      kind: 'Photo',
+      id,
+      ownerId,
+      accessKey: 'key',
+      image,
+      sizes: new Map([['base', image]])
+    }
+
+    return { api, model }
+  }
+
+  test('receiving a sticker inlined in an update', async () => {
+    const convo = seedReceivingConvo(userId)
+
+    const images: Attach.ImageList = [{
+      url: 'https://example.com/sticker',
+      width: 128,
+      height: 128
+    }]
+    const imagesWithBackground: Attach.ImageList = [{
+      url: 'https://example.com/sticker-background',
+      width: 128,
+      height: 128
+    }]
+
+    await handleEngineUpdates([
+      [10004, 11, 33, 101, userId, timestamp + 11, '', {}, {
+        attach1: '95114',
+        attach1_product_id: '2035',
+        attach1_type: 'sticker',
+        attachments_count: '1',
+        attachments: JSON.stringify([{
+          type: 'sticker',
+          sticker: {
+            sticker_id: 95114,
+            product_id: 2035,
+            images,
+            images_with_background: imagesWithBackground
+          }
+        }])
+      }, 123, 101, 0]
+    ])
+    await handleEngineUpdates([
+      [80, 3, 3, 0, 0, 2, 2, 5, 1, 1],
+      [507, [14, 7, 6]]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, userId, {
+      text: '',
+      randomId: 123,
+      attaches: {
+        sticker: {
+          kind: 'Sticker',
+          id: 95114,
+          packId: 2035,
+          images,
+          imagesWithBackground
+        }
+      }
+    }))
+  })
+
+  test('receiving a photo', async () => {
+    const convo = seedReceivingConvo(userId)
+    const photo = createPhoto(1)
+
+    mockDiffContent(userId, { attachments: [photo.api] })
+
+    await handleEngineUpdates([
+      [10004, 11, 33, 101, userId, timestamp + 11, '', {},
+        { attach1_type: 'photo', attach1: `${userId}_1` }, 123, 101, 0]
+    ])
+
+    expectDiffContent(userId)
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, userId, {
+      text: '',
+      attaches: {
+        media: [photo.model]
+      }
+    }))
+  })
+
+  test('receiving a reply to a cached message', async () => {
+    const previous = createMessage(chatId, 10, viewerId)
+    const convo = seedReceivingConvo(chatId, {
+      history: [
+        History.toGap(1, 9),
+        History.toItem(previous.cmid, previous)
+      ]
+    })
+
+    await handleEngineUpdates([
+      [12, chatId, 17408],
+      [10004, 11, 2629633, 101, chatId, timestamp + 11, 'Message 11',
+        { from: String(userId), marked_users: [[1, [viewerId]]] },
+        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 123, 101, 0]
+    ])
+    await handleEngineUpdates([
+      [80, 3, 3, 0, 0, 2, 2, 5, 1, 1],
+      [507, [13, 1, 1], [14, 9, 8]]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
+      randomId: 123,
+      replyMessage: {
+        ...Message.toForeign(previous),
+        rootCmid: Message.resolveCmid(11)
+      },
+      hasMentioned: true
+    }))
+  })
+
+  test('receiving a reply to an uncached message', async () => {
+    const previous = createMessage(chatId, 10, viewerId)
+    const convo = seedReceivingConvo(chatId, {
+      history: [
+        History.toGap(1, 9),
+        History.toItem(previous.cmid, previous)
+      ]
+    })
+
+    mockDiffContent(chatId, {
+      text: 'Message 11',
+      reply_message: {
+        conversation_message_id: 5,
+        peer_id: chatId,
+        from_id: viewerId,
+        date: timestamp + 5,
+        text: 'Message 5'
+      }
+    })
+
+    await handleEngineUpdates([
+      [10004, 11, 2629633, 101, chatId, timestamp + 11, 'Message 11',
+        { from: String(userId), marked_users: [[1, [viewerId]]] },
+        { fwd: '0_0', reply: '{"conversation_message_id":5}' }, 123, 101, 0]
+    ])
+
+    expectDiffContent(chatId)
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
+      replyMessage: {
+        ...Message.toForeign(createMessage(chatId, 5, viewerId)),
+        rootCmid: Message.resolveCmid(11)
+      },
+      hasMentioned: true
+    }))
+  })
+
+  test('receiving a reply to a cached message with a photo attached', async () => {
+    const previous = createMessage(chatId, 10, userId)
+    const photo = createPhoto(1)
+
+    const convo = seedReceivingConvo(chatId, {
+      history: [History.toItem(previous.cmid, previous)]
+    })
+
+    mockDiffContent(chatId, {
+      attachments: [photo.api],
+      reply_message: {
+        conversation_message_id: 10,
+        peer_id: chatId,
+        from_id: userId,
+        date: timestamp + 10,
+        text: 'Message 10'
+      }
+    })
+
+    await handleEngineUpdates([
+      [10004, 11, 2629633, 101, chatId, timestamp + 11, '', { from: String(userId) }, {
+        attach1: `${userId}_1`,
+        attach1_type: 'photo',
+        fwd: '0_0',
+        reply: '{"conversation_message_id":9}'
+      }, 123, 101, 0]
+    ])
+
+    expectDiffContent(chatId)
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
+      text: '',
+      attaches: {
+        media: [photo.model]
+      },
+      replyMessage: {
+        ...Message.toForeign(previous),
+        rootCmid: Message.resolveCmid(11)
+      }
+    }))
+  })
+
+  test('receiving a forwarded message', async () => {
+    const convo = seedReceivingConvo(chatId)
+
+    mockDiffContent(chatId, {
+      fwd_messages: [{
+        conversation_message_id: 5,
+        peer_id: chatId,
+        from_id: viewerId,
+        date: timestamp + 5,
+        text: 'Message 5'
+      }]
+    })
+
+    await handleEngineUpdates([
+      [10004, 11, 532481, 101, chatId, timestamp + 11, '',
+        { from: String(userId) }, { fwd: '0_0' }, 123, 101, 0]
+    ])
+
+    expectDiffContent(chatId)
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
+      text: '',
+      forwardedMessages: [{
+        ...Message.toForeign(createMessage(chatId, 5, viewerId)),
+        rootCmid: Message.resolveCmid(11)
+      }]
+    }))
+  })
+})
+
+function createMessage(
+  peerId: Peer.Id,
+  cmid: number,
+  authorId: Peer.OwnerId,
+  props: Partial<Message.Normal> = {}
+): Message.Normal {
+  return {
+    kind: 'Normal',
+    peerId,
+    cmid: Message.resolveCmid(cmid),
+    authorId,
+    isOut: authorId === viewerId,
+    sentAt: (timestamp + cmid) * 1000,
+    editedAt: undefined,
+    randomId: 0,
+    text: 'Message ' + cmid,
+    attaches: {},
+    replyMessage: undefined,
+    forwardedMessages: undefined,
+    hasMentioned: false,
+    ...props
+  }
+}
+
+function seedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
+  const { convos } = useConvosStore()
+
+  usePeersStore().peers.set(peerId, Peer.mock(peerId))
+  convos.set(peerId, {
+    ...Convo.mock(peerId),
+    canWrite: { allowed: true, reason: undefined },
+    ...props
+  })
+
+  return convos.get(peerId)!
+}
+
+function createApiUser(id: Peer.UserId): UsersUser {
+  return {
+    id,
+    first_name: 'Test',
+    first_name_acc: 'Test',
+    last_name: 'User',
+    last_name_acc: 'User',
+    is_closed: false,
+    can_access_closed: true,
+    sex: 0
+  }
+}

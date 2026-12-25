@@ -15,6 +15,7 @@ export interface BaseMessage {
   isOut: boolean
   sentAt: number
   editedAt: number | undefined
+  /** Note: Always 0 for incoming messages, unlike the engine behavior */
   randomId: number
 }
 
