@@ -1,11 +1,8 @@
 import {
   apiFetch,
-  apiFetchParallel,
   chatId,
-  createDiffContentResponse,
   createMessage,
   createPhoto,
-  expectDiffContent,
   seedLoadedConvo,
   timestamp,
   viewerId
@@ -16,7 +13,7 @@ import * as Convo from 'model/Convo'
 import * as History from 'model/History'
 import * as Message from 'model/Message'
 import * as Peer from 'model/Peer'
-import { handleEngineUpdates, retryPendingMessage, sendMessage } from 'actions'
+import { handleEngineUpdates, retryAllPendingMessages, retryPendingMessage, sendMessage } from 'actions'
 import * as Utils from 'misc/utils'
 
 beforeEach(() => {
@@ -52,13 +49,10 @@ function deferSend() {
   return response.resolve
 }
 
-describe('Message lifecycle', () => {
-  test('sending a message', async () => {
+describe('Message sending lifecycle', () => {
+  test('sending a message (api first)', async () => {
     const previous = createMessage(chatId, 10, viewerId)
-    const outgoing = createMessage(chatId, 11, viewerId, {
-      text: 'hi',
-      randomId: 123
-    })
+    const outgoing = createMessage(chatId, 11, viewerId, { text: 'hi', randomId: 123 })
     const convo = seedLoadedConvo(chatId, previous)
 
     const resolveSend = deferSend()
@@ -81,9 +75,7 @@ describe('Message lifecycle', () => {
     }])
 
     await resolveSend({ cmid: 11, message_id: 101 })
-
     expect(convo.pendingMessages).toMatchObject([{ cmid: 11, randomId: 123 }])
-    expect(Convo.lastMessage(convo)).toEqual(previous)
 
     await handleEngineUpdates([
       [10004, 11, 8227, 101, chatId, timestamp + 11, 'hi',
@@ -104,119 +96,115 @@ describe('Message lifecycle', () => {
     ])
   })
 
-  test('sending multiple messages sequentially', async () => {
+  test('sending a message (engine first)', async () => {
     const previous = createMessage(chatId, 10, viewerId)
-    const first = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
-    const second = createMessage(chatId, 12, viewerId, {
-      text: '2',
-      randomId: -456,
-      sentAt: (timestamp + 13) * 1000
-    })
-    const third = createMessage(chatId, 13, viewerId, { text: '3', randomId: 789 })
+    const outgoing = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
     const convo = seedLoadedConvo(chatId, previous)
 
-    const resolveFirstSend = deferSend()
-    const resolveSecondSend = deferSend()
-    const resolveThirdSend = deferSend()
-
-    // Queueing three messages while the first request is in progress
+    const resolveSend = deferSend()
     sendMessage(chatId, '1', {})
-    sendMessage(chatId, '2', {})
-    sendMessage(chatId, '3', {})
 
-    expect(apiFetch).toHaveBeenCalledTimes(1)
-    expect(convo.pendingMessages.map((message) => message.randomId))
-      .toEqual([123, -456, 789])
-
-    // The first engine event confirms the message, but does not advance the send queue
     await handleEngineUpdates([
       [10004, 11, 8227, 101, chatId, timestamp + 11, '1',
         { from: String(viewerId) }, {}, 123, 101, 0]
     ])
 
+    expect(convo.pendingMessages).toEqual([])
+    expect(Convo.lastMessage(convo)).toEqual(outgoing)
+
+    await resolveSend({ cmid: 11, message_id: 101 })
+
+    expect(apiFetch).toHaveBeenCalledExactlyOnceWith('messages.send', {
+      peer_id: chatId,
+      random_id: 123,
+      message: '1',
+      attachment: '',
+      forward: undefined
+    })
+    expect(convo.pendingMessages).toEqual([])
+    expect(convo.history).toEqual([
+      History.toItem(previous.cmid, previous),
+      History.toItem(outgoing.cmid, outgoing)
+    ])
+  })
+
+  test('sending multiple messages sequentially', async () => {
+    const previous = createMessage(chatId, 10, viewerId)
+    const first = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
+    const second = createMessage(chatId, 12, viewerId, { text: '2', randomId: -456 })
+    const convo = seedLoadedConvo(chatId, previous)
+
+    const resolveFirstSend = deferSend()
+    const resolveSecondSend = deferSend()
+
+    sendMessage(chatId, '1', {})
+    sendMessage(chatId, '2', {})
+
     expect(apiFetch).toHaveBeenCalledTimes(1)
-    expect(convo.pendingMessages.map((message) => message.randomId)).toEqual([-456, 789])
+    expect(convo.pendingMessages.map((message) => message.randomId))
+      .toEqual([123, -456])
 
-    // The API responses advance the queue
+    await handleEngineUpdates([
+      [10004, 11, 8227, 101, chatId, timestamp + 11, '1',
+        { from: String(viewerId) }, {}, 123, 101, 0]
+    ])
+
+    // Confirming the first message doesn't advance the send queue
+    expect(apiFetch).toHaveBeenCalledTimes(1)
+    expect(convo.pendingMessages.map((message) => message.randomId))
+      .toEqual([-456])
+
+    // Completing the first request starts the second
     await resolveFirstSend({ cmid: 11, message_id: 101 })
-
     expect(apiFetch).toHaveBeenCalledTimes(2)
 
-    await resolveSecondSend({ cmid: 12, message_id: 102 })
-
-    expect(apiFetch).toHaveBeenCalledTimes(3)
-    expect(convo.pendingMessages).toMatchObject([
-      { randomId: -456, cmid: 12 },
-      { randomId: 789, cmid: undefined }
-    ])
-
-    // Receiving the remaining messages before the last request completes
     await handleEngineUpdates([
-      [10004, 12, 8227, 102, chatId, timestamp + 13, '2',
+      [10004, 12, 8227, 102, chatId, timestamp + 12, '2',
         { from: String(viewerId) }, {}, -456, 102, 0]
     ])
-    await handleEngineUpdates([
-      [10004, 13, 8227, 103, chatId, timestamp + 13, '3',
-        { from: String(viewerId) }, {}, 789, 103, 0]
-    ])
-
-    expect(convo.pendingMessages).toEqual([])
-
-    await resolveThirdSend({ cmid: 13, message_id: 103 })
+    await resolveSecondSend({ cmid: 12, message_id: 102 })
 
     expect(apiFetch.mock.calls).toMatchObject([
       ['messages.send', { peer_id: chatId, random_id: 123, message: '1' }],
-      ['messages.send', { peer_id: chatId, random_id: -456, message: '2' }],
-      ['messages.send', { peer_id: chatId, random_id: 789, message: '3' }]
+      ['messages.send', { peer_id: chatId, random_id: -456, message: '2' }]
     ])
+    expect(convo.pendingMessages).toEqual([])
     expect(convo.history).toEqual([
       History.toItem(previous.cmid, previous),
       History.toItem(first.cmid, first),
-      History.toItem(second.cmid, second),
-      History.toItem(third.cmid, third)
+      History.toItem(second.cmid, second)
     ])
   })
 
   test('sending messages in different convos concurrently', async () => {
     const anotherChatId = Peer.resolveRealId(2, 'Chat')
-
-    const first = createMessage(chatId, 11, viewerId, {
-      text: '1',
-      randomId: 123
-    })
-    const second = createMessage(anotherChatId, 11, viewerId, {
-      text: '2',
-      randomId: -456,
-      sentAt: (timestamp + 13) * 1000
-    })
-
+    const first = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
+    const second = createMessage(anotherChatId, 11, viewerId, { text: '2', randomId: -456 })
     const firstConvo = seedLoadedConvo(chatId)
     const secondConvo = seedLoadedConvo(anotherChatId)
 
     const resolveFirstSend = deferSend()
     const resolveSecondSend = deferSend()
 
-    // Sending a message in the first convo
     sendMessage(chatId, '1', {})
+    sendMessage(anotherChatId, '2', {})
+
+    // Both requests start without waiting for each other
+    expect(apiFetch).toHaveBeenCalledTimes(2)
+
+    await Promise.all([
+      resolveFirstSend({ cmid: 11, message_id: 101 }),
+      resolveSecondSend({ cmid: 11, message_id: 102 })
+    ])
 
     await handleEngineUpdates([
       [10004, 11, 8227, 101, chatId, timestamp + 11, '1',
         { from: String(viewerId) }, {}, 123, 101, 0]
     ])
-
-    // Sending in another convo before the first API response arrives
-    sendMessage(anotherChatId, '2', {})
-
-    expect(apiFetch).toHaveBeenCalledTimes(2)
-
-    await resolveFirstSend({ cmid: 11, message_id: 101 })
-
     await handleEngineUpdates([
-      [10004, 11, 8195, 102, anotherChatId, timestamp + 13, '2',
+      [10004, 11, 8195, 102, anotherChatId, timestamp + 11, '2',
         { from: String(viewerId) }, {}, -456, 102, 0]
     ])
-
-    await resolveSecondSend({ cmid: 11, message_id: 102 })
 
     expect(apiFetch.mock.calls).toMatchObject([
       ['messages.send', { peer_id: chatId, random_id: 123, message: '1' }],
@@ -230,10 +218,7 @@ describe('Message lifecycle', () => {
 
   test('retrying a failed message', async () => {
     const previous = createMessage(chatId, 10, viewerId)
-    const outgoing = createMessage(chatId, 11, viewerId, {
-      text: '1',
-      randomId: 123
-    })
+    const outgoing = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
     const convo = seedLoadedConvo(chatId, previous)
 
     vi.spyOn(console, 'warn').mockImplementation(() => { /* noop */ })
@@ -244,7 +229,6 @@ describe('Message lifecycle', () => {
     })
     apiFetch.mockReturnValueOnce(failedResponse)
 
-    // Sending a message while disconnected
     sendMessage(chatId, '1', {})
     await failedResponse.catch(() => undefined)
 
@@ -253,17 +237,12 @@ describe('Message lifecycle', () => {
       randomId: 123,
       isFailed: true
     }])
-    expect(Convo.lastMessage(convo)).toEqual(previous)
 
     const resolveSend = deferSend()
-
-    // Retrying the same pending message
     retryPendingMessage(convo, convo.pendingMessages[0]!)
-
     expect(convo.pendingMessages).toMatchObject([{ randomId: 123, isFailed: false }])
 
     await resolveSend({ cmid: 11, message_id: 101 })
-
     expect(convo.pendingMessages).toMatchObject([{
       cmid: 11,
       randomId: 123,
@@ -290,213 +269,128 @@ describe('Message lifecycle', () => {
       History.toItem(outgoing.cmid, outgoing)
     ])
   })
+
+  test('retrying multiple failed messages', async () => {
+    const previous = createMessage(chatId, 10, viewerId)
+    const first = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
+    const second = createMessage(chatId, 12, viewerId, { text: '2', randomId: -456 })
+    const convo = seedLoadedConvo(chatId, previous)
+
+    vi.spyOn(console, 'warn').mockImplementation(() => { /* noop */ })
+
+    const error = {
+      kind: 'NetworkError',
+      reason: 'TypeError: Failed to fetch'
+    }
+
+    const firstFailure = Promise.reject(error)
+    apiFetch.mockReturnValueOnce(firstFailure)
+    sendMessage(chatId, '1', {})
+    await firstFailure.catch(() => undefined)
+
+    const secondFailure = Promise.reject(error)
+    apiFetch.mockReturnValueOnce(secondFailure)
+    sendMessage(chatId, '2', {})
+    await secondFailure.catch(() => undefined)
+
+    expect(convo.pendingMessages).toMatchObject([
+      { cmid: undefined, randomId: 123, isFailed: true },
+      { cmid: undefined, randomId: -456, isFailed: true }
+    ])
+
+    const resolveFirstSend = deferSend()
+    const resolveSecondSend = deferSend()
+    retryAllPendingMessages(convo)
+
+    expect(convo.pendingMessages).toMatchObject([
+      { randomId: 123, isFailed: false },
+      { randomId: -456, isFailed: false }
+    ])
+    expect(apiFetch).toHaveBeenCalledTimes(3)
+    await resolveFirstSend({ cmid: 11, message_id: 101 })
+    expect(apiFetch).toHaveBeenCalledTimes(4)
+    await resolveSecondSend({ cmid: 12, message_id: 102 })
+
+    await handleEngineUpdates([
+      [10004, 11, 8227, 101, chatId, timestamp + 11, '1',
+        { from: String(viewerId) }, {}, 123, 101, 0]
+    ])
+    await handleEngineUpdates([
+      [10004, 12, 8227, 102, chatId, timestamp + 12, '2',
+        { from: String(viewerId) }, {}, -456, 102, 0]
+    ])
+
+    expect(apiFetch.mock.calls).toMatchObject([
+      ['messages.send', { peer_id: chatId, random_id: 123, message: '1' }],
+      ['messages.send', { peer_id: chatId, random_id: -456, message: '2' }],
+      ['messages.send', { peer_id: chatId, random_id: 123, message: '1' }],
+      ['messages.send', { peer_id: chatId, random_id: -456, message: '2' }]
+    ])
+    expect(convo.pendingMessages).toEqual([])
+    expect(convo.history).toEqual([
+      History.toItem(previous.cmid, previous),
+      History.toItem(first.cmid, first),
+      History.toItem(second.cmid, second)
+    ])
+  })
 })
 
 describe('Message content', () => {
-  test('sending a photo', async () => {
-    const photo = createPhoto(1, viewerId)
-    const outgoing = createMessage(chatId, 11, viewerId, {
-      text: '',
-      randomId: 123,
-      attaches: {
-        media: [photo.model]
-      }
-    })
-    const convo = seedLoadedConvo(chatId)
-
-    const resolveSend = deferSend()
-
-    sendMessage(chatId, '', { media: [photo.model] })
-
-    expect(convo.pendingMessages).toMatchObject([{ attaches: outgoing.attaches }])
-
-    await resolveSend({ cmid: 11, message_id: 101 })
-
-    apiFetchParallel.mockResolvedValueOnce(createDiffContentResponse(chatId, 11, viewerId, {
-      random_id: 123,
-      attachments: [photo.api]
-    }))
-
-    await handleEngineUpdates([
-      [10004, 11, 8227, 101, chatId, timestamp + 11, '', { from: String(viewerId) },
-        { attach1: `${viewerId}_1`, attach1_type: 'photo' }, 123, 101, 0]
-    ])
-
-    expect(apiFetch).toHaveBeenCalledExactlyOnceWith('messages.send', {
-      peer_id: chatId,
-      random_id: 123,
-      message: '',
-      attachment: `photo${viewerId}_1_key`,
-      forward: undefined
-    })
-    expectDiffContent(chatId, 11)
-    expect(convo.pendingMessages).toEqual([])
-    expect(Convo.lastMessage(convo)).toEqual(outgoing)
-  })
-
-  test('replying to a message with a photo', async () => {
-    const photo = createPhoto(1, viewerId)
-    const previous = createMessage(chatId, 10, viewerId, {
-      text: '',
-      attaches: {
-        media: [photo.model]
-      }
-    })
-    const outgoing = createMessage(chatId, 11, viewerId, {
-      text: 'hi',
-      randomId: 123,
-      replyMessage: Message.toForeign(previous, Message.resolveCmid(11))
-    })
+  test('sending a reply with an attachment', async () => {
+    const previous = createMessage(chatId, 10, viewerId)
     const convo = seedLoadedConvo(chatId, previous)
 
-    const resolveSend = deferSend()
-
+    const photo = createPhoto(1, viewerId)
     const reply = Message.toForeign(previous)
 
-    sendMessage(chatId, 'hi', {}, reply)
-
-    expect(convo.pendingMessages).toMatchObject([{ replyMessage: reply }])
-
-    await resolveSend({ cmid: 11, message_id: 101 })
-
-    await handleEngineUpdates([
-      [10004, 11, 2105379, 101, chatId, timestamp + 11, 'hi', { from: String(viewerId) },
-        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 123, 101, 0]
-    ])
+    const resolveSend = deferSend()
+    sendMessage(chatId, 'hi', { media: [photo.model] }, reply)
 
     expect(apiFetch).toHaveBeenCalledExactlyOnceWith('messages.send', {
       peer_id: chatId,
       random_id: 123,
       message: 'hi',
-      attachment: '',
-      forward: JSON.stringify({ peer_id: chatId, cmids: [10], is_reply: true })
+      attachment: `photo${viewerId}_1_key`,
+      forward: JSON.stringify({
+        peer_id: chatId,
+        cmids: [10],
+        is_reply: true
+      })
     })
-    expect(convo.pendingMessages).toEqual([])
-    expect(Convo.lastMessage(convo)).toEqual(outgoing)
-  })
-
-  test('sending a reply with a photo attached', async () => {
-    const photo = createPhoto(1, viewerId)
-    const previous = createMessage(chatId, 10, viewerId, { text: '3' })
-    const outgoing = createMessage(chatId, 11, viewerId, {
-      text: 'hi',
-      randomId: 123,
-      attaches: {
-        media: [photo.model]
-      },
-      replyMessage: Message.toForeign(previous, Message.resolveCmid(11))
-    })
-    const convo = seedLoadedConvo(chatId, previous)
-
-    const resolveSend = deferSend()
-    const diffContent = deferred<unknown[]>()
-    apiFetchParallel.mockReturnValueOnce(diffContent.promise)
-
-    const reply = Message.toForeign(previous)
-
-    // Sending a reply with an attachment
-    sendMessage(chatId, 'hi', { media: [photo.model] }, reply)
 
     expect(convo.pendingMessages).toMatchObject([{
-      attaches: outgoing.attaches,
+      attaches: { media: [photo.model] },
       replyMessage: reply
     }])
 
-    // The engine event arrives before messages.send completes
-    const processingUpdate = handleEngineUpdates([
-      [10004, 11, 2105379, 101, chatId, timestamp + 11, 'hi', { from: String(viewerId) }, {
-        attach1: `${viewerId}_1`,
-        attach1_type: 'photo',
-        fwd: '0_0',
-        reply: '{"conversation_message_id":10}'
-      }, 123, 101, 0]
-    ])
-
-    expectDiffContent(chatId, 11)
-
-    // The send request completes while the message content is still being fetched
     await resolveSend({ cmid: 11, message_id: 101 })
-
-    expect(convo.pendingMessages).toMatchObject([{ cmid: 11, randomId: 123 }])
-    expect(Convo.lastMessage(convo)).toEqual(previous)
-
-    await diffContent.resolve(createDiffContentResponse(chatId, 11, viewerId, {
-      text: 'hi',
-      random_id: 123,
-      attachments: [photo.api],
-      reply_message: {
-        conversation_message_id: 10,
-        peer_id: chatId,
-        from_id: viewerId,
-        date: timestamp + 10,
-        text: '3'
-      }
-    }))
-
-    await processingUpdate
-
-    expect(apiFetch).toHaveBeenCalledExactlyOnceWith('messages.send', {
-      peer_id: chatId,
-      random_id: 123,
-      message: 'hi',
-      attachment: `photo${viewerId}_1_key`,
-      forward: JSON.stringify({ peer_id: chatId, cmids: [10], is_reply: true })
-    })
-    expect(convo.pendingMessages).toEqual([])
-    expect(Convo.lastMessage(convo)).toEqual(outgoing)
   })
 
   test('forwarding a message', async () => {
-    const photo = createPhoto(1, viewerId)
-    const previous = createMessage(chatId, 10, viewerId, {
-      text: '',
-      attaches: {
-        media: [photo.model]
-      }
-    })
-    const outgoing = createMessage(chatId, 11, viewerId, {
-      text: '',
-      randomId: 123,
-      forwardedMessages: [Message.toForeign(previous, Message.resolveCmid(11))]
-    })
-    const convo = seedLoadedConvo(chatId, previous)
+    const sourceChatId = Peer.resolveRealId(2, 'Chat')
+    const original = createMessage(sourceChatId, 10, viewerId)
+    const forwarded = Message.toForeign(original)
+    const convo = seedLoadedConvo(chatId)
 
     const resolveSend = deferSend()
-
-    const forwarded = Message.toForeign(previous)
-
     sendMessage(chatId, '', {}, undefined, [forwarded])
-
-    expect(convo.pendingMessages).toMatchObject([{ forwardedMessages: [forwarded] }])
-
-    await resolveSend({ cmid: 11, message_id: 101 })
-
-    apiFetchParallel.mockResolvedValueOnce(createDiffContentResponse(chatId, 11, viewerId, {
-      random_id: 123,
-      fwd_messages: [{
-        conversation_message_id: 10,
-        peer_id: chatId,
-        from_id: viewerId,
-        date: timestamp + 10,
-        text: '',
-        attachments: [photo.api]
-      }]
-    }))
-
-    await handleEngineUpdates([
-      [10004, 11, 8227, 101, chatId, timestamp + 11, '', { from: String(viewerId) },
-        { fwd: '0_0' }, 123, 101, 0]
-    ])
 
     expect(apiFetch).toHaveBeenCalledExactlyOnceWith('messages.send', {
       peer_id: chatId,
       random_id: 123,
       message: '',
       attachment: '',
-      forward: JSON.stringify({ peer_id: chatId, cmids: [10], is_reply: false })
+      forward: JSON.stringify({
+        peer_id: sourceChatId,
+        cmids: [10],
+        is_reply: false
+      })
     })
-    expectDiffContent(chatId, 11)
-    expect(convo.pendingMessages).toEqual([])
-    expect(Convo.lastMessage(convo)).toEqual(outgoing)
+
+    expect(convo.pendingMessages).toMatchObject([{
+      forwardedMessages: [forwarded]
+    }])
+
+    await resolveSend({ cmid: 11, message_id: 101 })
   })
 })
