@@ -454,7 +454,7 @@ describe('10004 — New message — Message data sufficiency', () => {
       }, 0, 101, 0]
     ])
 
-    expectDiffContent(userId)
+    expectDiffContent(userId, 11)
 
     expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, viewerId, {
       text: '',
@@ -484,7 +484,7 @@ describe('10004 — New message — Message data sufficiency', () => {
         { attach1_type: 'photo', attach1: `${userId}_1` }, 0, 101, 0]
     ])
 
-    expectDiffContent(userId)
+    expectDiffContent(userId, 11)
     expect(Convo.lastMessage(convo)).toEqual(createMessage(userId, 11, userId, {
       text: '',
       attaches: {
@@ -548,7 +548,7 @@ describe('10004 — New message — Message data sufficiency', () => {
         { fwd: '0_0', reply: '{"conversation_message_id":5}' }, 0, 101, 0]
     ])
 
-    expectDiffContent(chatId)
+    expectDiffContent(chatId, 11)
     expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
       replyMessage: {
         ...Message.toForeign(createMessage(chatId, 5, viewerId)),
@@ -586,7 +586,7 @@ describe('10004 — New message — Message data sufficiency', () => {
       }, 0, 101, 0]
     ])
 
-    expectDiffContent(chatId)
+    expectDiffContent(chatId, 11)
     expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
       text: '',
       attaches: {
@@ -617,7 +617,7 @@ describe('10004 — New message — Message data sufficiency', () => {
         { from: String(userId) }, { fwd: '0_0' }, 123, 101, 0]
     ])
 
-    expectDiffContent(chatId)
+    expectDiffContent(chatId, 11)
     expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
       text: '',
       forwardedMessages: [{
@@ -688,6 +688,327 @@ describe('10004 — New message — Message data sufficiency', () => {
     expect(message.replyMessage?.rootCmid).toBe(11)
     expect(message.replyMessage?.forwardedMessages?.[0]?.cmid).toBe(9)
     expect(message.replyMessage?.forwardedMessages?.[0]?.rootCmid).toBe(11)
+  })
+})
+
+describe('10005 — Message edited', () => {
+  test('editing a message', async () => {
+    const message = createMessage(chatId, 11, viewerId, { text: '1', randomId: 123 })
+    const convo = seedConvo(chatId, {
+      history: [History.toItem(message.cmid, message)],
+      inReadBy: message.cmid,
+      outReadBy: Message.resolveCmid(10),
+      minorSortId: 101
+    })
+
+    await handleEngineUpdates([
+      [10005, 11, 8227, chatId, timestamp + 11, '2',
+        { from: String(viewerId) }, {}, 123, 101, timestamp + 22]
+    ])
+
+    expect(convo.history).toEqual([
+      History.toItem(message.cmid, {
+        ...message,
+        text: '2',
+        editedAt: (timestamp + 22) * 1000
+      })
+    ])
+    expect(convo.inReadBy).toBe(11)
+    expect(convo.outReadBy).toBe(10)
+    expect(convo.unreadCount).toBe(0)
+    expect(convo.minorSortId).toBe(101)
+  })
+
+  test('editing an uncached message', async () => {
+    const previous = createMessage(viewerId, 10, viewerId)
+    const convo = seedConvo(viewerId, {
+      history: [History.toGap(1, 9), History.toItem(previous.cmid, previous)],
+      inReadBy: previous.cmid,
+      outReadBy: previous.cmid,
+      minorSortId: 100
+    })
+
+    // Editing an old message in favorites with a photo attached
+    await handleEngineUpdates([
+      [10005, 5, 0, viewerId, timestamp + 5, 'oh', {},
+        { attach1: `${viewerId}_1`, attach1_type: 'photo' }, 0, 95, timestamp + 20]
+    ])
+
+    expect(convo.history).toEqual([
+      History.toGap(1, 9),
+      History.toItem(previous.cmid, previous)
+    ])
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(10)
+    expect(convo.unreadCount).toBe(0)
+    expect(convo.minorSortId).toBe(100)
+  })
+
+  test('adding an attachment to a message', async () => {
+    const message = createMessage(chatId, 11, viewerId, {
+      text: '2',
+      randomId: 123,
+      editedAt: (timestamp + 22) * 1000
+    })
+    const convo = seedConvo(chatId, {
+      history: [History.toItem(message.cmid, message)],
+      inReadBy: message.cmid,
+      outReadBy: Message.resolveCmid(10),
+      minorSortId: 101
+    })
+    const photo = createPhoto(1, viewerId)
+
+    apiFetchParallel.mockResolvedValueOnce(
+      createDiffContentResponse(chatId, 11, viewerId, {
+        text: '2',
+        random_id: 123,
+        update_time: timestamp + 39,
+        attachments: [photo.api]
+      })
+    )
+
+    await handleEngineUpdates([
+      [10005, 11, 8227, chatId, timestamp + 11, '2', { from: String(viewerId) },
+        { attach1: `${viewerId}_1`, attach1_type: 'photo' }, 123, 101, timestamp + 39]
+    ])
+
+    expectDiffContent(chatId, message.cmid)
+    expect(convo.history).toEqual([
+      History.toItem(message.cmid, {
+        ...message,
+        editedAt: (timestamp + 39) * 1000,
+        attaches: { media: [photo.model] }
+      })
+    ])
+    expect(convo.inReadBy).toBe(11)
+    expect(convo.outReadBy).toBe(10)
+    expect(convo.unreadCount).toBe(0)
+    expect(convo.minorSortId).toBe(101)
+  })
+
+  test('editing a message with a cached reply', async () => {
+    const previous = createMessage(chatId, 10, viewerId, { text: 'whats up' })
+    const message = createMessage(chatId, 11, viewerId, {
+      text: 'hi',
+      randomId: -123,
+      replyMessage: Message.toForeign(previous, Message.resolveCmid(11))
+    })
+    const convo = seedConvo(chatId, {
+      history: [
+        History.toItem(previous.cmid, previous),
+        History.toItem(message.cmid, message)
+      ],
+      inReadBy: message.cmid,
+      outReadBy: previous.cmid,
+      minorSortId: 101
+    })
+
+    apiFetchParallel.mockResolvedValueOnce(
+      createDiffContentResponse(chatId, 11, viewerId, {
+        text: 'not hi',
+        random_id: -123,
+        update_time: timestamp + 86,
+        reply_message: {
+          conversation_message_id: 10,
+          peer_id: chatId,
+          from_id: viewerId,
+          date: timestamp + 10,
+          text: 'whats up'
+        }
+      })
+    )
+
+    // Unlike 10004, the edit event contains fwd but lacks the reply CMID,
+    // so we still have to make an api request
+    await handleEngineUpdates([
+      [10005, 11, 2105379, chatId, timestamp + 11, 'not hi',
+        { from: String(viewerId) }, { fwd: '0_0' }, -123, 101, timestamp + 86]
+    ])
+
+    expectDiffContent(chatId, message.cmid)
+    expect(convo.history).toEqual([
+      History.toItem(previous.cmid, previous),
+      History.toItem(message.cmid, {
+        ...message,
+        text: 'not hi',
+        editedAt: (timestamp + 86) * 1000
+      })
+    ])
+    expect(convo.inReadBy).toBe(11)
+    expect(convo.outReadBy).toBe(10)
+    expect(convo.unreadCount).toBe(0)
+    expect(convo.minorSortId).toBe(101)
+  })
+
+  test('adding and removing an unread mention', async () => {
+    usePeersStore().peers.set(userId, Peer.mock(userId))
+
+    const previous = createMessage(chatId, 10, viewerId)
+    const convo = seedConvo(chatId, {
+      history: [History.toItem(previous.cmid, previous)],
+      inReadBy: previous.cmid,
+      outReadBy: previous.cmid,
+      minorSortId: 100
+    })
+    const mentionText = `[id${viewerId}|@tsx]`
+    const message = createMessage(chatId, 11, userId, {
+      text: mentionText,
+      randomId: 123,
+      hasMentioned: true
+    })
+
+    // Receiving a message with a mention
+    await handleEngineUpdates([
+      [12, chatId, 17408],
+      [10004, 11, 532481, 101, chatId, timestamp + 11, mentionText,
+        { from: String(userId), marked_users: [[1, [viewerId]]] }, {}, 123, 101, 0]
+    ])
+    await handleEngineUpdates([
+      [80, 6, 5, 0, 0, 6, 2, 5, 1, 1],
+      [507, [14, 6, 5], [13, 1, 1]]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual(message)
+    expect(convo.mentionedCmids).toEqual(new Set([11]))
+
+    // Removing the mention
+    await handleEngineUpdates([
+      [10, chatId, 17408],
+      [10005, 11, 532481, chatId, timestamp + 11, 'huh',
+        { from: String(userId) }, {}, 123, 101, timestamp + 18]
+    ])
+
+    expect(Convo.lastMessage(convo)).toEqual({
+      ...message,
+      text: 'huh',
+      editedAt: (timestamp + 18) * 1000,
+      hasMentioned: false
+    })
+    expect(convo.mentionedCmids.size).toBe(0)
+    expect(convo.unreadCount).toBe(1)
+
+    // Adding the mention back
+    await handleEngineUpdates([
+      [12, chatId, 17408],
+      [10005, 11, 532481, chatId, timestamp + 11, mentionText,
+        { from: String(userId), marked_users: [[1, [viewerId]]] }, {}, 123, 101, timestamp + 24]
+    ])
+
+    expect(convo.history).toEqual([
+      History.toItem(previous.cmid, previous),
+      History.toItem(message.cmid, {
+        ...message,
+        editedAt: (timestamp + 24) * 1000
+      })
+    ])
+    expect(convo.mentionedCmids).toEqual(new Set([11]))
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
+    expect(convo.unreadCount).toBe(1)
+    expect(convo.minorSortId).toBe(101)
+  })
+
+  test('adding and removing an unread mention through a reply', async () => {
+    usePeersStore().peers.set(userId, Peer.mock(userId))
+
+    const previous = createMessage(chatId, 10, viewerId, { text: 'previous' })
+    const convo = seedConvo(chatId, {
+      history: [History.toGap(1, 10)],
+      inReadBy: previous.cmid,
+      outReadBy: previous.cmid,
+      minorSortId: 100
+    })
+
+    apiFetchParallel.mockResolvedValueOnce(
+      createDiffContentResponse(chatId, 11, userId, {
+        text: 'hi',
+        is_mentioned_user: false,
+        reply_message: {
+          conversation_message_id: 10,
+          peer_id: chatId,
+          from_id: viewerId,
+          date: timestamp + 10,
+          text: 'previous'
+        }
+      })
+    )
+
+    // Receiving a reply to an uncached message. Engine marks a mention, while API doesn't
+    await handleEngineUpdates([
+      [12, chatId, 17408],
+      [10004, 11, 2629633, 101, chatId, timestamp + 11, 'hi',
+        { from: String(userId), marked_users: [[1, [viewerId]]] },
+        { fwd: '0_0', reply: '{"conversation_message_id":10}' }, 123, 101, 0]
+    ])
+
+    expectDiffContent(chatId, 11)
+    expect(Convo.lastMessage(convo)).toEqual(createMessage(chatId, 11, userId, {
+      text: 'hi',
+      replyMessage: Message.toForeign(previous, Message.resolveCmid(11)),
+      hasMentioned: true
+    }))
+    expect(convo.mentionedCmids).toEqual(new Set([11]))
+
+    // Removing the reply
+    await handleEngineUpdates([
+      [10, chatId, 17408],
+      [10005, 11, 2629633, chatId, timestamp + 11, 'hi',
+        { from: String(userId) }, {}, 123, 101, timestamp + 82]
+    ])
+
+    expect(convo.history).toEqual([
+      History.toGap(1, 10),
+      History.toItem(11, createMessage(chatId, 11, userId, {
+        text: 'hi',
+        randomId: 123,
+        editedAt: (timestamp + 82) * 1000
+      }))
+    ])
+    expect(convo.mentionedCmids.size).toBe(0)
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(11)
+    expect(convo.unreadCount).toBe(1)
+    expect(convo.minorSortId).toBe(101)
+  })
+
+  test('adding and removing an unread mention in an uncached message', async () => {
+    usePeersStore().peers.set(userId, Peer.mock(userId))
+
+    const last = createMessage(chatId, 14, userId, { text: '3' })
+    const convo = seedConvo(chatId, {
+      history: [History.toGap(1, 13), History.toItem(last.cmid, last)],
+      inReadBy: Message.resolveCmid(10),
+      outReadBy: last.cmid,
+      unreadCount: 4,
+      minorSortId: 104
+    })
+
+    // Adding a mention
+    await handleEngineUpdates([
+      [12, chatId, 17408],
+      [10005, 12, 532481, chatId, timestamp + 12, `1 [id${viewerId}|@tsx]`,
+        { from: String(userId), marked_users: [[1, [viewerId]]] },
+        {}, -123, 102, timestamp + 51]
+    ])
+
+    expect(convo.mentionedCmids).toEqual(new Set([12]))
+
+    // Removing the mention
+    await handleEngineUpdates([
+      [10, chatId, 17408],
+      [10005, 12, 532481, chatId, timestamp + 12, '1',
+        { from: String(userId) }, {}, -123, 102, timestamp + 62]
+    ])
+
+    expect(convo.mentionedCmids.size).toBe(0)
+    expect(convo.history).toEqual([
+      History.toGap(1, 13),
+      History.toItem(last.cmid, last)
+    ])
+    expect(convo.inReadBy).toBe(10)
+    expect(convo.outReadBy).toBe(14)
+    expect(convo.unreadCount).toBe(4)
+    expect(convo.minorSortId).toBe(104)
   })
 })
 

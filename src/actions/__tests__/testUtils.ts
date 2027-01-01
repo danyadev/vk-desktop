@@ -112,7 +112,7 @@ export function createDiffContentResponse(
 
 export function expectDiffContent(
   peerId: Peer.Id,
-  cmid = 11,
+  cmid: number,
   invocation = 1
 ) {
   expect(apiFetchParallel).toHaveBeenCalledTimes(invocation)
@@ -153,7 +153,9 @@ export function createMessage(
   }
 }
 
-export function seedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}) {
+export function seedConvo(peerId: Peer.ChatId, props: Partial<Convo.BaseConvo>): Convo.ChatConvo
+export function seedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo>): Convo.Convo
+export function seedConvo(peerId: Peer.Id, props: Partial<Convo.BaseConvo> = {}): Convo.Convo {
   const { convos } = useConvosStore()
 
   usePeersStore().peers.set(peerId, Peer.mock(peerId))

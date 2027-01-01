@@ -124,6 +124,8 @@ type Update10004 = [
     source_style?: string
     source_chat_local_id?: string
     source_message?: string
+    // Приходит только при редактировании сообщения
+    fwd_count?: string
     /**
      * Note: при закреплении сообщения приходит 10018 событие с этим полем, но при откреплении
      * сообщения событие на снятие этого поля не приходит (как и не сбрасывается поле в апи объекте)
@@ -147,7 +149,7 @@ type Update10004 = [
     attach1_product_id?: string
     attach2_type?: MessagesMessageAttachmentType
     attach2?: string
-    // JSON-строка с объектом ReplyMessageId
+    // JSON-строка с объектом ReplyMessageId. Не приходит при редактировании сообщения
     reply?: string
     // Обозначает наличие пересланных или ответа на сообщение
     fwd?: '0_0'
