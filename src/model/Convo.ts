@@ -285,13 +285,7 @@ export function removeMessage(convo: Convo, cmid: Message.Cmid) {
 }
 
 export function removePendingMessage(convo: Convo, randomId: number) {
-  if (randomId === 0) {
-    return
-  }
-
-  const index = convo.pendingMessages.findIndex(
-    (pending) => pending.randomId === randomId
-  )
+  const index = convo.pendingMessages.findIndex((pending) => pending.randomId === randomId)
   if (index !== -1) {
     convo.pendingMessages.splice(index, 1)
   }
@@ -299,10 +293,7 @@ export function removePendingMessage(convo: Convo, randomId: number) {
 
 export function findMessage(convo: Convo, cmid: Message.Cmid): Message.Confirmed | undefined {
   const node = History.findNode(convo.history, cmid)
-
-  if (node && node.kind !== 'Gap') {
-    return node.item
-  }
+  if (node && node.kind !== 'Gap') return node.item
 }
 
 export function isUnread(convo: Convo): boolean {

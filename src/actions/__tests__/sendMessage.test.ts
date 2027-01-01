@@ -20,7 +20,6 @@ beforeEach(() => {
   vi.spyOn(Utils, 'random')
     .mockReturnValueOnce(123)
     .mockReturnValueOnce(-456)
-    .mockReturnValueOnce(789)
 })
 
 afterEach(() => {

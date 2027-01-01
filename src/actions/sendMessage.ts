@@ -17,9 +17,12 @@ export function sendMessage(
   forwardedMessages?: NonEmptyArray<Message.Foreign>
 ) {
   const { convos } = useConvosStore()
-  const convo = Convo.safeGet(convos, peerId)
-  const pendingMessage = toPendingMessage(peerId, text, attaches, replyMessage, forwardedMessages)
+  const convo = convos.get(peerId)
+  if (!convo) {
+    throw new Error('[sendMessage] convo is missing')
+  }
 
+  const pendingMessage = toPendingMessage(convo, text, attaches, replyMessage, forwardedMessages)
   convo.pendingMessages.push(pendingMessage)
   sendNextPendingMessage(convo)
 }
@@ -44,9 +47,7 @@ async function sendNextPendingMessage(convo: Convo.Convo) {
     return
   }
 
-  const pending = convo.pendingMessages.find(
-    (pending) => !pending.isFailed && !pending.cmid
-  )
+  const pending = convo.pendingMessages.find((pending) => !pending.isFailed && !pending.cmid)
   if (!pending) {
     return
   }
@@ -88,18 +89,22 @@ async function sendNextPendingMessage(convo: Convo.Convo) {
 }
 
 function toPendingMessage(
-  peerId: Peer.Id,
+  convo: Convo.Convo,
   text: string,
   attaches: Attach.Attaches,
   replyMessage: Message.Foreign | undefined,
   forwardedMessages: NonEmptyArray<Message.Foreign> | undefined
 ): Message.Pending {
   const viewer = useViewer()
-  const randomId = random(-INTEGER_BOUNDARY, INTEGER_BOUNDARY)
+
+  let randomId: number
+  do {
+    randomId = random(-INTEGER_BOUNDARY, INTEGER_BOUNDARY)
+  } while (convo.pendingMessages.some((message) => message.randomId === randomId))
 
   return {
     kind: 'Pending',
-    peerId,
+    peerId: convo.id,
     cmid: undefined,
     randomId,
     authorId: viewer.id,
